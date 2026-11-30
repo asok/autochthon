@@ -17,9 +17,18 @@ RSpec.describe 'release workflow' do
 
   it 'publishes from the release environment with an OIDC token and no API key' do
     expect(release['environment']).to eq('release')
-    expect(release['permissions']).to eq('contents' => 'write', 'id-token' => 'write')
+    expect(release['permissions']).to eq('contents' => 'read', 'id-token' => 'write')
     expect(release['steps'].map { |step| step['uses'] }).to include('rubygems/release-gem@v1')
     expect(workflow.to_s).not_to match(/RUBYGEMS_API_KEY|GEM_HOST_API_KEY|secrets\./)
+  end
+
+  it 'never publishes two releases at once' do
+    expect(workflow['concurrency']).to include('cancel-in-progress' => false)
+  end
+
+  it 'refuses a tag whose commit is not on master' do
+    expect(release['steps'].filter_map { |step| step['run'] }.join)
+      .to include('git merge-base --is-ancestor "$GITHUB_SHA" origin/master')
   end
 
   it 'publishes only after the specs pass' do

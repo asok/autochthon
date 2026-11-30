@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Never publish two releases at once, and never cancel one halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   # Re-runs the suite on the tagged commit, so a tag pushed on an untested
   # commit cannot publish. Floor and newest released Ruby, Rails 8.1.
@@ -46,12 +51,19 @@ jobs:
     # The RubyGems.org trusted publisher is bound to this environment.
     environment: release
     permissions:
-      contents: write # rake release pushes the branch and tag (the tag already exists, so it is skipped)
+      contents: read # rake release skips pushing: the tag already exists
       id-token: write # OIDC token exchanged for a short-lived RubyGems API key
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0 # full history, to check the tagged commit is on master
+      - name: Check the tagged commit is on master
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points at a commit that is not on master"
+            exit 1
+          fi
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"

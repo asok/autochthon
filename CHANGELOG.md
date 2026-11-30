@@ -7,6 +7,7 @@ The "maintained again" release for Rails 8.1.
 ### Breaking changes
 
 - **Ruby 3.3+ and Rails 8.1.** Older Ruby and Rails versions are no longer supported. Rails `main` is tested in CI, allowed to fail.
+- **Sinatra 4 and Rack 3.** The gem now requires `sinatra ~> 4.0` (Rack 3, as Rails 8.1 uses); `sinatra-contrib` is no longer a dependency.
 - **In-page editor removed.** The legacy right-click editor for missing translations (loaded with `//= require 'autochthon/application'`) depended on Sprockets and jQuery, so it cannot work on a default Rails 8 app. Remove that `require` line from your JavaScript manifest. In-context editing returns in 1.1.
 - **`autochthon:create` removed.** Its unversioned migration failed on Rails 5+. Run `bin/rails generate autochthon:install` and `bin/rails db:migrate` instead.
 - **Simple backend refuses production.** `Autochthon::Backend::Simple.new` raises `Autochthon::ConfigurationError` in production (`Rails.env`, else `RACK_ENV`). Use the ActiveRecord or Redis backend, or pass `allow_in_production: true`.

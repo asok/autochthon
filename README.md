@@ -159,7 +159,7 @@ constraints AdminConstraint.new do
 end
 ```
 
-A request the constraint rejects gets a 404 from the router.
+With the custom constraint, a rejected request gets a 404 from the router. With Devise's `authenticate`, a signed-out visitor is redirected to sign in, and a signed-in user the block rejects gets a 404.
 
 ### Same-origin JSON writes
 
@@ -208,7 +208,7 @@ The specs need a running Redis server (database 15, or set `TEST_REDIS_DB`) and 
 
 Maintainers release from `master` with RubyGems trusted publishing; no API key is stored.
 
-1. Bump `Autochthon::VERSION` in `lib/autochthon/version.rb` and give the CHANGELOG entry its date; merge to `master`.
+1. Bump `Autochthon::VERSION` in `lib/autochthon/version.rb`, add the release date to its CHANGELOG heading (`## 1.0.0 (YYYY-MM-DD)`), and merge to `master`.
 2. Tag that commit with `v` plus the version and push the tag:
 
    ```
@@ -216,7 +216,7 @@ Maintainers release from `master` with RubyGems trusted publishing; no API key i
    git push origin v1.0.0
    ```
 
-The [Release workflow](.github/workflows/release.yml) runs the specs on the tagged commit, checks the tag equals `v` + `Autochthon::VERSION`, and publishes with `rubygems/release-gem` from the `release` environment.
+The [Release workflow](.github/workflows/release.yml) runs the specs on the tagged commit, checks the commit is on `master` and the tag equals `v` + `Autochthon::VERSION`, and publishes with `rubygems/release-gem` from the `release` environment.
 
 ## Contributing
 
