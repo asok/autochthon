@@ -49,9 +49,6 @@ jobs:
           bundler-cache: true
       - name: Run specs
         run: bundle exec rspec
-      - name: TEMP force Ruby 3.3 Rails 8.1 failure
-        if: matrix.rails == '8.1' && matrix.ruby == '3.3'
-        run: exit 1
 
   # Single, stable status check to mark as required in branch protection:
   # it passes only when every Rails 8.1 cell passed.
