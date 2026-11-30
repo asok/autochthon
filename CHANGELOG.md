@@ -9,6 +9,9 @@
 ### Changed
 
 - The ActiveRecord backend requires `i18n-active_record` 1.4.x. It remains optional: add it to your app's Gemfile.
+- Only String translations are listed and editable. `GET /translations` (and `Backend#all`) skips Arrays, Symbols, Numerics, booleans, nil and Procs such as `date.day_names` or `number.format.precision`, on every backend. `POST /translations` answers 422 with a JSON `error` and stores nothing when the key holds a non-String value in that locale, sits below one, or is a namespace with translations below it, and when `locale`, `key` or `value` is not a String (`locale` and `key` must also be non-empty). Malformed JSON gets 400. New keys and String keys save as before.
+- `autochthon:import` still copies every non-Proc value, including the non-String ones the UI hides, so apps whose only I18n backend is the database or Redis keep Rails' date and number data. It now enumerates them with `Backend#leaves`.
+- The Redis backend lists stored values as they are, instead of crashing on nil or false values. The ActiveRecord backend lists booleans as booleans rather than their marker characters, and skips Proc rows instead of listing their source code.
 
 ### Security (breaking)
 

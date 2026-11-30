@@ -130,6 +130,17 @@ RSpec.shared_examples_for :fetching_all_translations do
       expect(subject.all).not_to include(a_hash_including(value: a_kind_of(Hash)))
     end
 
+    it 'lists String translations only, skipping every other kind of value' do
+      subject.store_translations(:de, {date: {day_names: %w[Sonntag Montag], order: [:day, :month]},
+                                       number: {precision: 3, rate: 1.5,
+                                                significant: false, strip: true,
+                                                link: :'date.day_names', unset: nil,
+                                                unit: 'Byte'}},
+                                 escape: false)
+
+      expect(subject.all([:de])).to eq([key: :"number.unit", value: 'Byte', locale: :de])
+    end
+
     context 'passing in locales' do
       it 'returns translations for the passed locales only' do
         expect(subject.all([:pl])).to eq([key: :foo, value: "bar", locale: :pl])

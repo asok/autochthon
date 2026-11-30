@@ -12,7 +12,7 @@ namespace :autochthon do
     locales = backend.available_locales if locales.empty?
 
     fn = -> do
-      backend.all(locales).each do |t|
+      backend.leaves(locales).each do |t|
         Autochthon.backend.store_translations(t[:locale], {t[:key] => t[:value]}, escape: false)
       end
     end
