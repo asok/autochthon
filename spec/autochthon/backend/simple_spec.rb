@@ -17,4 +17,25 @@ RSpec.describe Autochthon::Backend::Simple,
       expect(subject.all([:en])).to include(key: :"number.unit", value: 'Byte', locale: :en)
     end
   end
+
+  describe 'production guard' do
+    it 'raises in production, pointing to the persistent backends' do
+      with_rack_env('production') do
+        expect { described_class.new }.
+          to raise_error(Autochthon::ConfigurationError, /ActiveRecord.*Redis/)
+      end
+    end
+
+    it 'does not raise in production with allow_in_production: true' do
+      with_rack_env('production') do
+        expect { described_class.new(allow_in_production: true) }.not_to raise_error
+      end
+    end
+
+    it 'does not raise in development' do
+      with_rack_env('development') do
+        expect { described_class.new }.not_to raise_error
+      end
+    end
+  end
 end
