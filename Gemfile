@@ -5,15 +5,15 @@ source "https://rubygems.org"
 gemspec
 
 # The Rails line to develop and test against, set by the CI matrix:
-# RAILS_VERSION=8.1 (default) pins that release line, RAILS_VERSION=main
+# RAILS_VERSION=8.1 (default) pins the only supported release line, RAILS_VERSION=main
 # tracks the rails/rails main branch. Use `gem "<rails gem>", *rails` for
 # every Rails component so they all follow the same selection.
 rails_version = ENV.fetch("RAILS_VERSION", "8.1")
-rails = if rails_version == "main"
-  [{ github: "rails/rails", branch: "main" }]
-else
-  ["~> #{rails_version}.0"]
-end
+rails = case rails_version
+        when "main" then [{ github: "rails/rails", branch: "main" }]
+        when "8.1"  then ["~> 8.1.0"]
+        else raise ArgumentError, "RAILS_VERSION must be 8.1 or main, got #{rails_version.inspect}"
+        end
 
 # Optional backends. Autochthon requires these lazily; they are not runtime
 # dependencies of the gem, so they live here for development and the specs.

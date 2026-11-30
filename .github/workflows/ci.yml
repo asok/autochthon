@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseded PR runs are cancelled; integration-branch pushes always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -51,12 +52,15 @@ jobs:
         run: bundle exec rspec
 
   # Single, stable status check to mark as required in branch protection:
-  # it passes only when every Rails 8.1 cell passed.
+  # it passes only when every Rails 8.1 cell passed. Rails main cells are
+  # excluded through `continue-on-error` on the test job above; keep the two
+  # in sync.
   ci-result:
     name: CI result
     if: always()
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check matrix result
         run: test "${{ needs.test.result }}" = "success"

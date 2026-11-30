@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe 'Gemfile Rails selection' do
-  RAILS_COMPONENTS = %w[activerecord railties].freeze
+  let(:rails_components) { %w[activerecord railties] }
 
   def dependencies(rails_version)
     previous = ENV['RAILS_VERSION']
@@ -26,8 +26,8 @@ RSpec.describe 'Gemfile Rails selection' do
     expect(dependency.source).to be_nil
   end
 
-  it 'pins the requested Rails line' do
-    expect(activerecord_dependency('8.0').requirement).to eq(Gem::Requirement.new('~> 8.0.0'))
+  it 'rejects a Rails line the gem does not target' do
+    expect { dependencies('8.0') }.to raise_error(/RAILS_VERSION.*8\.1.*main/)
   end
 
   it 'tracks the rails/rails main branch when RAILS_VERSION=main' do
@@ -38,9 +38,9 @@ RSpec.describe 'Gemfile Rails selection' do
   end
 
   it 'moves every Rails component to main together' do
-    sources = dependencies('main').select { |d| RAILS_COMPONENTS.include?(d.name) }.map(&:source)
+    sources = dependencies('main').select { |d| rails_components.include?(d.name) }.map(&:source)
 
-    expect(sources.size).to eq(RAILS_COMPONENTS.size)
+    expect(sources.size).to eq(rails_components.size)
     expect(sources.map(&:branch)).to all(eq('main'))
   end
 end
