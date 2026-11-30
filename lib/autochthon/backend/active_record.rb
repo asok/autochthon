@@ -18,10 +18,13 @@ begin
           I18n::Backend::ActiveRecord.config
         end
 
+        # Goes through Translation#value so booleans decode from their marker
+        # characters; Proc rows are skipped rather than evaluated.
         def all_for_locale(locale)
-          Hash[I18n::Backend::ActiveRecord::Translation
-                 .where(locale: locale)
-                 .pluck(:key, :value)]
+          I18n::Backend::ActiveRecord::Translation
+            .locale(locale)
+            .reject(&:is_proc)
+            .to_h { |translation| [translation.key, translation.value] }
         end
       end
     end

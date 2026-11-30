@@ -29,6 +29,78 @@ RSpec.shared_examples_for :translations_endpoint do
       {'key' => 'greeting.hello', 'value' => 'Cześć', 'locale' => 'pl'}
     )
   end
+
+  it 'creates a new key' do
+    post_json "/translations", {locale: 'en', key: 'greeting.bye', value: 'Bye'}
+
+    expect(last_response).to be_ok
+    expect(translations).to include({'key' => 'greeting.bye', 'value' => 'Bye', 'locale' => 'en'})
+  end
+
+  it 'creates a key in a locale that has no translations yet' do
+    post_json "/translations", {locale: 'de', key: 'greeting.hello', value: 'Hallo'}
+
+    expect(last_response).to be_ok
+    expect(translations).to include({'key' => 'greeting.hello', 'value' => 'Hallo', 'locale' => 'de'})
+  end
+
+  context 'with non-String translations stored' do
+    def stored(key)
+      Autochthon.backend.translate(:en, key)
+    end
+
+    before do
+      Autochthon.backend.store_translations(:en, {calendar: {day_names: %w[Sunday Monday]},
+                                                  amount: {precision: 3, significant: true}},
+                                            escape: false)
+    end
+
+    it 'lists String translations only' do
+      expect(translations.map { |t| t['value'] }).to all(be_a(String))
+      expect(translations).to include({'key' => 'greeting.hello', 'value' => 'Hello', 'locale' => 'en'})
+    end
+
+    {
+      'an Array'   => ['calendar.day_names', %w[Sunday Monday]],
+      'an Integer' => ['amount.precision', 3],
+      'a boolean'  => ['amount.significant', true]
+    }.each do |kind, (key, value)|
+      it "refuses to overwrite #{kind} translation with 422, storing nothing" do
+        post_json "/translations", {locale: 'en', key: key, value: 'SundayMonday'}
+
+        expect(last_response.status).to eq(422)
+        expect(last_response.content_type).to start_with('application/json')
+        expect(JSON.parse(last_response.body)).to include('error' => a_string_including(key))
+        expect(stored(key)).to eq(value)
+      end
+    end
+
+    it 'refuses to overwrite a namespace with a String' do
+      post_json "/translations", {locale: 'en', key: 'amount', value: 'oops'}
+
+      expect(last_response.status).to eq(422)
+      expect(stored('amount.precision')).to eq(3)
+    end
+
+    it 'refuses to nest a translation under a non-String value' do
+      post_json "/translations", {locale: 'en', key: 'amount.precision.digits', value: 'oops'}
+
+      expect(last_response.status).to eq(422)
+      expect(stored('amount.precision')).to eq(3)
+    end
+
+    it 'accepts the same key in a locale where it does not hold a non-String' do
+      post_json "/translations", {locale: 'pl', key: 'amount.precision', value: 'trzy'}
+
+      expect(last_response).to be_ok
+      expect(translations).to include({'key' => 'amount.precision', 'value' => 'trzy', 'locale' => 'pl'})
+    end
+  end
+end
+
+RSpec.describe "Autochthon::Web on the Simple backend",
+               with_backend: Autochthon::Backend::Simple do
+  it_behaves_like :translations_endpoint
 end
 
 RSpec.describe "Autochthon::Web on the ActiveRecord backend",
