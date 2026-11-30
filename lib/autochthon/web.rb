@@ -8,10 +8,12 @@ require_relative 'configuration'
 module Autochthon
   class Web < Sinatra::Base
     set :root, File.expand_path(File.dirname(__FILE__) + "/../..")
-    set :views, "#{root}/public"
+    set :views, "#{root}/views"
 
+    # Under Rails the engine warns once at boot (after_initialize); plain Rack
+    # has no boot hook, so warn when the app is built (first request).
     def self.new(*)
-      Autochthon.warn_if_unprotected
+      Autochthon.warn_if_unprotected unless defined?(Autochthon::Engine)
       super
     end
 

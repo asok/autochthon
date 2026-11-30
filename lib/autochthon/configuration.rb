@@ -4,7 +4,7 @@ module Autochthon
   class ConfigurationError < StandardError; end
 
   # The environment the host app runs in: Rails.env when Rails is loaded,
-  # else APP_ENV/RACK_ENV (as Sinatra reads them), defaulting to development.
+  # else RACK_ENV, defaulting to development.
   module Environment
     PERMISSIVE = %w[development test].freeze
 
@@ -12,7 +12,7 @@ module Autochthon
       if defined?(::Rails) && ::Rails.respond_to?(:env)
         ::Rails.env.to_s
       else
-        ENV["APP_ENV"] || ENV["RACK_ENV"] || "development"
+        ENV["RACK_ENV"] || "development"
       end
     end
 

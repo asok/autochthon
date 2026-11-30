@@ -10,6 +10,11 @@ RSpec.describe Autochthon::Web,
       expect(last_response).to be_ok
       expect(last_response.content_type).to eq('text/html;charset=utf-8')
     end
+
+    it "does not serve the view template as a static file" do
+      get '/index.erb'
+      expect(last_response.status).to eq(404)
+    end
   end
 
   describe "GET /translations" do

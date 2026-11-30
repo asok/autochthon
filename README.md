@@ -110,7 +110,7 @@ mount Autochthon::Web => Autochthon.mount_point, :as => 'autochthon'
 
 ### Authorization
 
-Every request to the admin page and the JSON endpoints goes through the `authorize` hook (static assets such as `bundle.js` are served without it; they hold no translation data).
+Every request to the admin page and the JSON endpoints goes through the `authorize` hook (the static `public/bundle.js` is served without it; it holds no translation data).
 It receives the request (a `Rack::Request`) and grants access when it returns a truthy value:
 
 ```rb
@@ -119,7 +119,7 @@ Autochthon.authorize = ->(request) { request.env['warden']&.user&.admin? }
 ```
 
 Without a hook, requests are allowed in development and test and get `403 Forbidden` in every other environment, and a warning is logged at boot.
-The environment is `Rails.env` when Rails is loaded, else `APP_ENV` / `RACK_ENV` (development when unset).
+The environment is `Rails.env` when Rails is loaded, else `RACK_ENV` (development when unset). Without an `authorize` hook outside development/test, a warning is logged at boot under Rails, or when the app is first built under plain Rack.
 
 You can still wrap the mount in your router's authentication, e.g. with [devise](https://github.com/heartcombo/devise):
 
