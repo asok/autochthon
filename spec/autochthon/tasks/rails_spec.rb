@@ -1,5 +1,8 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'active_record'
+require 'rake'
 load 'autochthon/tasks/rails.rake'
 
 RSpec.describe 'The tasks for rails' do
@@ -10,7 +13,7 @@ RSpec.describe 'The tasks for rails' do
   describe ':create',
            with_backend: Autochthon::Backend::ActiveRecord do
     before do
-      Class.new(ActiveRecord::Migration) do
+      Class.new(ActiveRecord::Migration[ActiveRecord::Migration.current_version]) do
         self.verbose = false
 
         def up

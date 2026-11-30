@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "autochthon/version"
 require "autochthon/web"
 require 'autochthon/engine'

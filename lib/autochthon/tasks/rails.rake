@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'autochthon/backend/active_record'
 
 namespace :autochthon do
@@ -15,12 +17,12 @@ namespace :autochthon do
 
     fn = -> do
       backend.all(locales).each do |t|
-        Autochthon.backend.store_translations(t[:locale], {t[:key] => t[:value]})
+        Autochthon.backend.store_translations(t[:locale], {t[:key] => t[:value]}, escape: false)
       end
     end
 
     if Autochthon.backend.class == Autochthon::Backend::ActiveRecord
-      ActiveRecord::Base.transaction(&fn)
+      ActiveRecord::Base.transaction { fn.call }
     else
       fn.call
     end
