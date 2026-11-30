@@ -29,6 +29,14 @@ RSpec.describe 'autochthon gem contents' do
                              'lib/generators/autochthon/install/templates/initializer.rb.erb')
   end
 
+  it 'is version 1.0.0' do
+    expect(gemspec.version).to eq(Gem::Version.new('1.0.0'))
+  end
+
+  it 'ships the admin page view and the frozen JS bundle' do
+    expect(files).to include('views/index.erb', 'public/bundle.js')
+  end
+
   it 'keeps the backend gems and Rails optional' do
     expect(gemspec.runtime_dependencies.map(&:name))
       .not_to include('i18n-active_record', 'activerecord', 'redis-i18n', 'rails', 'railties')
