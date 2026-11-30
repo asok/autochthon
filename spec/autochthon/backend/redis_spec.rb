@@ -9,20 +9,20 @@ RSpec.describe Autochthon::Backend::Redis,
   include_examples :fetching_all_translations
 
   describe '#store_translations' do
-    let(:other_process) { described_class.new(db: ENV['TEST_REDIS_DB'] || 15) }
+    let(:other_instance) { new_redis_backend }
 
     it 'persists the translation in Redis for other backend instances' do
       Autochthon.backend.store_translations(:en, {foo: {a: 'bar'}})
 
-      expect(other_process.translate(:en, 'foo.a')).to eq('bar')
-      expect(other_process.all).to eq([key: :"foo.a", value: "bar", locale: :en])
+      expect(other_instance.translate(:en, 'foo.a')).to eq('bar')
+      expect(other_instance.all).to eq([key: :"foo.a", value: "bar", locale: :en])
     end
 
     it 'overwrites an existing translation' do
       Autochthon.backend.store_translations(:en, {foo: 'bar'})
       Autochthon.backend.store_translations(:en, {foo: 'baz'})
 
-      expect(other_process.all).to eq([key: :foo, value: "baz", locale: :en])
+      expect(other_instance.all).to eq([key: :foo, value: "baz", locale: :en])
     end
   end
 
