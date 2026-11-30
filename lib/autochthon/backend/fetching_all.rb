@@ -19,8 +19,9 @@ module Autochthon
 
       private
 
-      # I18n >= 1.0 yields every nested Hash on the way down to the leaves;
-      # only the leaves are translations. Procs are code, not editable text.
+      # flatten_keys yields each intermediate Hash before its leaves; only the
+      # leaves are translations. Procs (e.g. ActiveSupport's number.nth) are
+      # code, not editable text, and key-value backends cannot store them.
       def editable?(value)
         !value.is_a?(Hash) && !value.is_a?(Proc)
       end

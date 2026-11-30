@@ -28,20 +28,22 @@ module RSpecMixin
     Autochthon::Web
   end
 
+  JSON_HEADERS = {"CONTENT_TYPE" => "application/json"}.freeze
+
   def get_json(path, data = {})
-    get path, data, "CONTENT_TYPE" => "application/json"
+    get path, data, JSON_HEADERS
   end
 
   def post_json(path, data)
-    post path, data.to_json, "CONTENT_TYPE" => "application/json"
+    post path, data.to_json, JSON_HEADERS
   end
 
   def put_json(path, data)
-    put path, data.to_json, "CONTENT_TYPE" => "application/json"
+    put path, data.to_json, JSON_HEADERS
   end
 
   def delete_json(path)
-    delete path, {}, "CONTENT_TYPE" => "application/json"
+    delete path, {}, JSON_HEADERS
   end
 end
 
