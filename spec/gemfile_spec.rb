@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+RSpec.describe 'Gemfile Rails selection' do
+  def activerecord_dependency(rails_version)
+    previous = ENV['RAILS_VERSION']
+    ENV['RAILS_VERSION'] = rails_version
+    dsl = Bundler::Dsl.new
+    dsl.eval_gemfile(File.expand_path('../Gemfile', __dir__))
+    dsl.dependencies.find { |dependency| dependency.name == 'activerecord' }
+  ensure
+    ENV['RAILS_VERSION'] = previous
+  end
+
+  it 'pins the Rails 8.1 line by default' do
+    dependency = activerecord_dependency(nil)
+
+    expect(dependency.requirement).to eq(Gem::Requirement.new('~> 8.1.0'))
+    expect(dependency.source).to be_nil
+  end
+
+  it 'pins the requested Rails line' do
+    expect(activerecord_dependency('8.0').requirement).to eq(Gem::Requirement.new('~> 8.0.0'))
+  end
+
+  it 'tracks the rails/rails main branch when RAILS_VERSION=main' do
+    source = activerecord_dependency('main').source
+
+    expect(source.uri).to eq('https://github.com/rails/rails.git')
+    expect(source.branch).to eq('main')
+  end
+end
