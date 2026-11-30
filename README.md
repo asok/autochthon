@@ -128,16 +128,6 @@ If you want to only import specific locales you can do so:
 LOCALES="en,fr" rake autochthon:import
 ```
 
-### Filling missing translations via right click
-
-In your `app/assets/javascripts/application.js` file do:
-
-```js
-//= require 'autochthon/application'
-```
-
-Now you can right click on the missing translations to fill them in.
-
 ## Examples
 
 * rails application using ActiveRecord backend https://github.com/asok/autochthon_rails_example_app
