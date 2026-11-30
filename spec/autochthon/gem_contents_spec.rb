@@ -1,6 +1,8 @@
-require 'rubygems'
+# frozen_string_literal: true
 
-describe 'autochthon gem contents' do
+require 'spec_helper'
+
+RSpec.describe 'autochthon gem contents' do
   let(:files) do
     Dir.chdir(File.expand_path('../..', __dir__)) do
       Gem::Specification.load('autochthon.gemspec').files
