@@ -69,14 +69,6 @@ module Autochthon
       object.is_a?(String) && !object.empty?
     end
 
-    def refuse_unsafe_overwrite(locale, key)
-      return if Autochthon.backend.overwritable?(locale, key)
-
-      halt_with_error 422, "#{key} in #{locale} holds a non-String value or nested " \
-                           "translations, or sits below another translation; only " \
-                           "String translations can be edited"
-    end
-
     def expand_translation(key, value)
       keys = key.split(I18n::Backend::Flatten::FLATTEN_SEPARATOR)
 
@@ -99,7 +91,6 @@ module Autochthon
       content_type :json
 
       locale, key, value = translation_params
-      refuse_unsafe_overwrite(locale, key)
 
       Autochthon.backend.store_translations(locale, expand_translation(key, value),
                                             escape: false).to_json

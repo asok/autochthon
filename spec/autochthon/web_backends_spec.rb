@@ -44,13 +44,6 @@ RSpec.shared_examples_for :translations_endpoint do
     expect(translations).to include({'key' => 'greeting.hello', 'value' => 'Hallo', 'locale' => 'de'})
   end
 
-  it 'refuses to nest a translation under a String one, which would replace it' do
-    post_json "/translations", {locale: 'en', key: 'greeting.hello.formal', value: 'Good day'}
-
-    expect(last_response.status).to eq(422)
-    expect(Autochthon.backend.translate(:en, 'greeting.hello')).to eq('Hello')
-  end
-
   context 'with non-String translations stored' do
     def stored(key)
       Autochthon.backend.translate(:en, key)
@@ -67,33 +60,14 @@ RSpec.shared_examples_for :translations_endpoint do
       expect(translations).to include({'key' => 'greeting.hello', 'value' => 'Hello', 'locale' => 'en'})
     end
 
-    {
-      'an Array'   => ['calendar.day_names', %w[Sunday Monday]],
-      'an Integer' => ['amount.precision', 3],
-      'a boolean'  => ['amount.significant', true]
-    }.each do |kind, (key, value)|
-      it "refuses to overwrite #{kind} translation with 422, storing nothing" do
-        post_json "/translations", {locale: 'en', key: key, value: 'SundayMonday'}
+    # The admin UI lists, and so edits, String translations only; the API does
+    # not guard against a direct request overwriting a non-String value.
+    it 'stores a String sent directly over a non-String translation' do
+      post_json "/translations", {locale: 'en', key: 'amount.precision', value: 'three'}
 
-        expect(last_response.status).to eq(422)
-        expect(last_response.content_type).to start_with('application/json')
-        expect(JSON.parse(last_response.body)).to include('error' => a_string_including(key))
-        expect(stored(key)).to eq(value)
-      end
-    end
-
-    it 'refuses to overwrite a namespace with a String' do
-      post_json "/translations", {locale: 'en', key: 'amount', value: 'oops'}
-
-      expect(last_response.status).to eq(422)
-      expect(stored('amount.precision')).to eq(3)
-    end
-
-    it 'refuses to nest a translation under a non-String value' do
-      post_json "/translations", {locale: 'en', key: 'amount.precision.digits', value: 'oops'}
-
-      expect(last_response.status).to eq(422)
-      expect(stored('amount.precision')).to eq(3)
+      expect(last_response).to be_ok
+      expect(stored('amount.precision')).to eq('three')
+      expect(translations).to include({'key' => 'amount.precision', 'value' => 'three', 'locale' => 'en'})
     end
 
     it 'accepts the same key in a locale where it does not hold a non-String' do
