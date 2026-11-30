@@ -17,7 +17,8 @@ namespace :autochthon do
       end
     end
 
-    if Autochthon.backend.is_a?(Autochthon::Backend::ActiveRecord)
+    # Backend::ActiveRecord is only defined when i18n-active_record is installed.
+    if defined?(Autochthon::Backend::ActiveRecord) && Autochthon.backend.is_a?(Autochthon::Backend::ActiveRecord)
       ActiveRecord::Base.transaction { fn.call }
     else
       fn.call

@@ -21,6 +21,15 @@ RSpec.describe 'The tasks for rails' do
     end
     after { Rake::Task['autochthon:import'].reenable }
 
+    it 'imports into Redis when i18n-active_record is not installed',
+       with_backend: Autochthon::Backend::Redis do
+      hide_const('Autochthon::Backend::ActiveRecord')
+
+      Rake::Task['autochthon:import'].invoke
+
+      expect(Autochthon.backend.translate(:en, 'foo.a')).to eq('bar')
+    end
+
     it 'reads the YAML files in any environment, production included',
        with_backend: Autochthon::Backend::Redis do
       Rake::Task['autochthon:import'].invoke
