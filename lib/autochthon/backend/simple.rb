@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'autochthon/backend/fetching_all'
 
 module Autochthon
