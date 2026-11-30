@@ -18,7 +18,9 @@ Capybara.javascript_driver = :cuprite
 Capybara.default_selector  = :xpath
 
 Capybara.register_driver(:cuprite) do |app|
-  Capybara::Cuprite::Driver.new(app, window_size: [1200, 800], headless: true)
+  # Cold Chrome starts on shared CI runners can exceed Ferrum's 10s default.
+  Capybara::Cuprite::Driver.new(app, window_size: [1200, 800], headless: true,
+                                     process_timeout: 30, timeout: 15)
 end
 
 module RSpecMixin

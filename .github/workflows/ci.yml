@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [master, rails-8-upgrade, in-context-editing]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Superseded PR runs are cancelled; integration-branch pushes always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Rails main is an early-warning signal: its cells run, but a failure
+    # there does not fail the workflow.
+    continue-on-error: ${{ matrix.rails == 'main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["3.3", "3.4", "4.0", "4.1"]
+        rails: ["8.1", "main"]
+    env:
+      RAILS_VERSION: ${{ matrix.rails }}
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          # Ruby 4.1.0 is not released yet (expected Dec 25), so the "4.1"
+          # cell runs the newest preview. Once setup-ruby ships 4.1.0, drop
+          # this mapping and pass matrix.ruby straight through.
+          ruby-version: ${{ matrix.ruby == '4.1' && '4.1.0-preview1' || matrix.ruby }}
+          bundler-cache: true
+      - name: Run specs
+        run: bundle exec rspec
+
+  # Single, stable status check to mark as required in branch protection:
+  # it passes only when every Rails 8.1 cell passed. Rails main cells are
+  # excluded through `continue-on-error` on the test job above; keep the two
+  # in sync.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check matrix result
+        run: test "${{ needs.test.result }}" = "success"
