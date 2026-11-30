@@ -23,19 +23,22 @@ module Autochthon
     # same-origin JSON, which a cross-site form or no-cors fetch cannot forge.
     before do
       halt 403 unless Autochthon.authorized?(request)
-      next unless WRITE_METHODS.include?(request.request_method)
-
-      halt 403 unless same_origin?
-      halt 415 unless request.media_type == 'application/json'
+      if WRITE_METHODS.include?(request.request_method)
+        halt 403 unless same_origin?
+        halt 415 unless request.media_type == 'application/json'
+      end
     end
 
     # Sec-Fetch-Site is set by the browser and cannot be forged by page
     # script, so when present it decides; older clients fall back to Origin.
     def same_origin?
       fetch_site = request.get_header('HTTP_SEC_FETCH_SITE')
-      return fetch_site == 'same-origin' if fetch_site
-
-      request.get_header('HTTP_ORIGIN') == request.base_url
+      
+      if fetch_site
+        fetch_site == 'same-origin'
+      else
+        request.get_header('HTTP_ORIGIN') == request.base_url
+      end
     end
 
     def json
