@@ -107,6 +107,11 @@ RSpec.describe "Installing Autochthon in a Rails app", :rails_app do
       expect(initializer).to include('Autochthon.mount_point = "/autochthon"')
     end
 
+    it "shows how to configure the authorize hook required outside development" do
+      expect(read("config/initializers/autochthon.rb"))
+        .to include("Autochthon.authorize = ->(request)")
+    end
+
     it "mounts the web app at the mount point" do
       expect(read("config/routes.rb"))
         .to include('mount Autochthon::Web => Autochthon.mount_point, as: "autochthon"')
@@ -121,15 +126,17 @@ RSpec.describe "Installing Autochthon in a Rails app", :rails_app do
         session = Rack::MockRequest.new(Rails.application)
         env = {"HTTP_HOST" => "localhost", "CONTENT_TYPE" => "application/json"}
 
-        session.post("/autochthon/translations",
-                     env.merge(input: {locale: "en", key: "shop.title", value: "<b>Shop</b>"}.to_json))
+        posted = session.post("/autochthon/translations",
+                              env.merge("HTTP_ORIGIN" => "http://localhost",
+                                        input: {locale: "en", key: "shop.title", value: "<b>Shop</b>"}.to_json))
         listed = JSON.parse(session.get("/autochthon/translations", env).body)
 
-        puts({listed: listed, translated: I18n.t("shop.title"),
+        puts({post_status: posted.status, listed: listed, translated: I18n.t("shop.title"),
               stored: I18n::Backend::ActiveRecord::Translation.where(key: "shop.title").pluck(:value)}.to_json)
       RUBY
       result = JSON.parse(out.lines.last)
 
+      expect(result["post_status"]).to eq(200)
       expect(result["listed"]).to include("locale" => "en", "key" => "shop.title", "value" => "<b>Shop</b>")
       expect(result["translated"]).to eq("<b>Shop</b>")
       expect(result["stored"]).to eq(["<b>Shop</b>"])

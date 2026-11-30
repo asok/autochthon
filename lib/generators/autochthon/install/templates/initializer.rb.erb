@@ -10,5 +10,12 @@ Autochthon.backend = Autochthon::Backend::ActiveRecord.new
 I18n.backend = I18n::Backend::Chain.new(Autochthon.backend, I18n::Backend::Simple.new)
 
 # Path the Autochthon web app is mounted at (see config/routes.rb).
-# Protect it in production, e.g. by wrapping the route in an authenticated constraint.
 Autochthon.mount_point = "/autochthon"
+
+# Who may use Autochthon. The callable receives the Rack request; a truthy
+# result grants access. Without it, every request outside development and
+# test gets 403. For example, with Devise:
+#
+#   Autochthon.authorize = ->(request) { request.env["warden"]&.user&.admin? }
+#
+# Autochthon.authorize = ->(request) { false }
