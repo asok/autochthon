@@ -9,7 +9,10 @@ gemspec
 group :backends do
   gem "activerecord"
   gem "i18n-active_record", require: false
-  gem "redis-i18n", require: false
+  # redis-i18n 0.8 -> redis-store ~> 1 (1.12 allows redis >= 4, < 7). Pin the
+  # current redis line (6.x, built on redis-client) so the specs exercise it.
+  gem "redis-i18n", "~> 0.8", require: false
+  gem "redis", "~> 6.1", require: false
 end
 
 group :development, :test do
