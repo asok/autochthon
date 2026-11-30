@@ -3,14 +3,20 @@
 require 'spec_helper'
 
 RSpec.describe 'Gemfile Rails selection' do
-  def activerecord_dependency(rails_version)
+  RAILS_COMPONENTS = %w[activerecord railties].freeze
+
+  def dependencies(rails_version)
     previous = ENV['RAILS_VERSION']
     ENV['RAILS_VERSION'] = rails_version
     dsl = Bundler::Dsl.new
     dsl.eval_gemfile(File.expand_path('../Gemfile', __dir__))
-    dsl.dependencies.find { |dependency| dependency.name == 'activerecord' }
+    dsl.dependencies
   ensure
     ENV['RAILS_VERSION'] = previous
+  end
+
+  def activerecord_dependency(rails_version)
+    dependencies(rails_version).find { |dependency| dependency.name == 'activerecord' }
   end
 
   it 'pins the Rails 8.1 line by default' do
@@ -29,5 +35,12 @@ RSpec.describe 'Gemfile Rails selection' do
 
     expect(source.uri).to eq('https://github.com/rails/rails.git')
     expect(source.branch).to eq('main')
+  end
+
+  it 'moves every Rails component to main together' do
+    sources = dependencies('main').select { |d| RAILS_COMPONENTS.include?(d.name) }.map(&:source)
+
+    expect(sources.size).to eq(RAILS_COMPONENTS.size)
+    expect(sources.map(&:branch)).to all(eq('main'))
   end
 end

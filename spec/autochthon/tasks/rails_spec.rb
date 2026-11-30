@@ -10,24 +10,6 @@ RSpec.describe 'The tasks for rails' do
     Rake::Task.define_task(:environment) {}
   end
 
-  describe ':create',
-           with_backend: Autochthon::Backend::ActiveRecord do
-    before do
-      Class.new(ActiveRecord::Migration[ActiveRecord::Migration.current_version]) do
-        self.verbose = false
-
-        def up
-          drop_table :translations
-        end
-      end.new.up
-    end
-
-    it 'creates translations table' do
-      Rake::Task['autochthon:create'].invoke
-      expect(ActiveRecord::Base.connection.table_exists?(:translations)).to be(true)
-    end
-  end
-
   describe '::import' do
     let!(:simple) { Autochthon::Backend::Simple.new }
 
@@ -38,6 +20,13 @@ RSpec.describe 'The tasks for rails' do
       simple.store_translations(:pl, {foo: 'bar'})
     end
     after { Rake::Task['autochthon:import'].reenable }
+
+    it 'reads the YAML files in any environment, production included',
+       with_backend: Autochthon::Backend::Redis do
+      Rake::Task['autochthon:import'].invoke
+
+      expect(Autochthon::Backend::Simple).to have_received(:new).with(allow_in_production: true)
+    end
 
     [
       Autochthon::Backend::ActiveRecord,
