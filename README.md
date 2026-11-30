@@ -22,33 +22,32 @@ gem 'autochthon'
 
 #### Setup backend
 
-Add this to your Gemfile:
+Add this to your Gemfile and run `bundle install`:
 
 ```rb
-gem 'i18n-active_record', :require => 'i18n/active_record'
+gem 'autochthon'
+gem 'i18n-active_record', '~> 1.4'
 ```
 
-Create file `config/initializers/autochthon.rb` with content:
+Run the install generator and migrate:
 
-```rb
-require 'i18n/backend/active_record'
-
-I18n.backend = Autochthon.backend = Autochthon::Backend::ActiveRecord.new
-
-Autochthon.mount_point = "your_mount_point"
+```
+bin/rails generate autochthon:install
+bin/rails db:migrate
 ```
 
-Probably you will want to use memoize so you don't generate a bunch of queries on each request:
+The generator writes:
+
+* a versioned migration creating the `translations` table,
+* `config/initializers/autochthon.rb`, which sets `Autochthon.backend` to the ActiveRecord backend (with your YAML files as a fallback for keys not yet in the database) and `Autochthon.mount_point` (default `/autochthon`),
+* a `mount Autochthon::Web => Autochthon.mount_point, as: "autochthon"` line in `config/routes.rb`.
+
+Then copy your existing YAML translations into the database with `bin/rails autochthon:import` (see [Import](#import)).
+
+Probably you will want to use memoize so you don't generate a bunch of queries on each request; add to the initializer:
 
 ```rb
-require 'i18n/backend/active_record'
-
-if I18n::Backend::ActiveRecord::Translation.table_exists?
-  I18n.backend = Autochthon.backend = Autochthon::Backend::ActiveRecord.new
-  I18n.backend.class.include(I18n::Backend::Memoize)
-end
-
-Autochthon.mount_point = "your_mount_point"
+Autochthon::Backend::ActiveRecord.include(I18n::Backend::Memoize)
 ```
 
 NOTE: this will not work when you have your web server running several ruby processes.
@@ -57,14 +56,6 @@ If that's the case consider:
 * not using memoization
 * caching the translation with an expiration option
 * using redis backend without memoization
-
-#### Create table
-
-Create the translations table:
-
-```
-bundle exec rake autochthon:create
-```
 
 ### Rails application with Redis backend
 

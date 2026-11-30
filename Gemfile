@@ -8,7 +8,7 @@ gemspec
 # dependencies of the gem, so they live here for development and the specs.
 group :backends do
   gem "activerecord"
-  gem "i18n-active_record", require: false
+  gem "i18n-active_record", "~> 1.4", require: false
   gem "redis-i18n", require: false
 end
 
@@ -25,4 +25,6 @@ group :test do
   gem "capybara"
   gem "cuprite"
   gem "sqlite3"
+  # Boots a throwaway Rails app to exercise the install generator end to end.
+  gem "railties"
 end

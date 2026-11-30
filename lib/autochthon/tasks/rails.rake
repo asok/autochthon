@@ -3,11 +3,6 @@
 require 'autochthon/backend/active_record'
 
 namespace :autochthon do
-  desc "Create translations table"
-  task create: :environment do
-    Autochthon::Backend::ActiveRecord::Migration.new.change
-  end
-
   desc "Reads all translations from yml files and inserts them into db"
   task import: :environment do
     backend = Autochthon::Backend::Simple.new
