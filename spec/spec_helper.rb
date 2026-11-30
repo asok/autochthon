@@ -68,16 +68,26 @@ RSpec.configure do |c|
     Autochthon.backend = Autochthon::Backend::ActiveRecord.new
 
     unless I18n::Backend::ActiveRecord::Translation.table_exists?
-      Autochthon::Backend::ActiveRecord::Migration.new.change
+      ActiveRecord::Schema.verbose = false
+      # Mirrors the table created by `rails g autochthon:install`.
+      ActiveRecord::Schema.define do
+        create_table :translations do |t|
+          t.string :scope
+          t.string :locale
+          t.string :key
+          t.text :value
+          t.text :interpolations
+          t.boolean :is_proc, default: false
+
+          t.timestamps
+        end
+      end
     end
   end
 
   c.before(:all, with_backend: Autochthon::Backend::ActiveRecord) do
-    ActiveRecord::Base.establish_connection(
-      adapter:  "sqlite3",
-      database: "local",
-      dbfile:   ":memory:"
-    )
+    # Shared cache so the Capybara server thread sees the same in-memory database.
+    ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: "file:autochthon_test?mode=memory&cache=shared")
   end
 
   c.after(:each, with_backend: Autochthon::Backend::ActiveRecord) do

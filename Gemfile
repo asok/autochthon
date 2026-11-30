@@ -8,7 +8,7 @@ gemspec
 # dependencies of the gem, so they live here for development and the specs.
 group :backends do
   gem "activerecord"
-  gem "i18n-active_record", require: false
+  gem "i18n-active_record", "~> 1.4", require: false
   # redis-i18n 0.8 -> redis-store ~> 1 (1.12 allows redis >= 4, < 7). Pin the
   # current redis line (6.x, built on redis-client) so the specs exercise it.
   gem "redis-i18n", "~> 0.8", require: false
@@ -28,4 +28,6 @@ group :test do
   gem "capybara"
   gem "cuprite"
   gem "sqlite3"
+  # Boots a throwaway Rails app to exercise the install generator end to end.
+  gem "railties"
 end

@@ -23,20 +23,6 @@ begin
                  .where(locale: locale)
                  .pluck(:key, :value)]
         end
-
-        class Migration < ::ActiveRecord::Migration[::ActiveRecord::Migration.current_version]
-          def change
-            create_table :translations do |t|
-              t.string :locale
-              t.string :key
-              t.text   :value
-              t.text   :interpolations
-              t.boolean :is_proc, default: false
-
-              t.timestamps null: false
-            end
-          end
-        end
       end
     end
   end
