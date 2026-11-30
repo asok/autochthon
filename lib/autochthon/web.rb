@@ -48,6 +48,7 @@ module Autochthon
     end
 
     def halt_with_error(status, message)
+      content_type :json
       halt status, {error: message}.to_json
     end
 
@@ -68,11 +69,12 @@ module Autochthon
       object.is_a?(String) && !object.empty?
     end
 
-    def refuse_non_string_overwrite(locale, key)
+    def refuse_unsafe_overwrite(locale, key)
       return if Autochthon.backend.overwritable?(locale, key)
 
-      halt_with_error 422, "#{key} in #{locale} holds a non-String value or " \
-                           "nested translations; only String translations can be edited"
+      halt_with_error 422, "#{key} in #{locale} holds a non-String value or nested " \
+                           "translations, or sits below another translation; only " \
+                           "String translations can be edited"
     end
 
     def expand_translation(key, value)
@@ -97,7 +99,7 @@ module Autochthon
       content_type :json
 
       locale, key, value = translation_params
-      refuse_non_string_overwrite(locale, key)
+      refuse_unsafe_overwrite(locale, key)
 
       Autochthon.backend.store_translations(locale, expand_translation(key, value),
                                             escape: false).to_json

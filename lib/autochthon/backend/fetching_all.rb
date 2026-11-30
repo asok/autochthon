@@ -44,10 +44,13 @@ module Autochthon
 
       private
 
+      # A stored translation is in the way of writing `key` when the write would
+      # replace or reshape it: it sits below `key` (key is a namespace), it is a
+      # non-String at `key`, or it is a leaf above `key` that would become a Hash.
       def in_the_way?(stored_key, value, key)
         return true if nested_under?(stored_key, key)
-        return false if value.nil? || editable?(value)
-        return true if stored_key == key
+        return false if value.nil?
+        return !editable?(value) if stored_key == key
 
         nested_under?(key, stored_key) && !value.is_a?(Hash)
       end

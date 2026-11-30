@@ -44,6 +44,13 @@ RSpec.shared_examples_for :translations_endpoint do
     expect(translations).to include({'key' => 'greeting.hello', 'value' => 'Hallo', 'locale' => 'de'})
   end
 
+  it 'refuses to nest a translation under a String one, which would replace it' do
+    post_json "/translations", {locale: 'en', key: 'greeting.hello.formal', value: 'Good day'}
+
+    expect(last_response.status).to eq(422)
+    expect(Autochthon.backend.translate(:en, 'greeting.hello')).to eq('Hello')
+  end
+
   context 'with non-String translations stored' do
     def stored(key)
       Autochthon.backend.translate(:en, key)
