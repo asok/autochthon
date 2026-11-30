@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "i18n"
 require "autochthon/version"
 require "autochthon/configuration"
 require "autochthon/web"

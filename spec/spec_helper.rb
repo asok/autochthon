@@ -47,6 +47,10 @@ module RSpecMixin
   def delete_json(path)
     delete path, {}, WRITE_HEADERS
   end
+
+  def new_redis_backend
+    Autochthon::Backend::Redis.new(db: ENV.fetch('TEST_REDIS_DB', 15))
+  end
 end
 
 RSpec.configure do |c|
@@ -81,7 +85,7 @@ RSpec.configure do |c|
   end
 
   c.before(:each, with_backend: Autochthon::Backend::Redis) do
-    Autochthon.backend = Autochthon::Backend::Redis.new(db: ENV['TEST_REDIS_DB'] || 15)
+    Autochthon.backend = new_redis_backend
   end
 
   c.after(:each, with_backend: Autochthon::Backend::Redis) do
