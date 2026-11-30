@@ -49,6 +49,9 @@ jobs:
           bundler-cache: true
       - name: Run specs
         run: bundle exec rspec
+      - name: TEMP force Rails main failure
+        if: matrix.rails == 'main'
+        run: exit 1
 
   # Single, stable status check to mark as required in branch protection:
   # it passes only when every Rails 8.1 cell passed.
