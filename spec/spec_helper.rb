@@ -29,21 +29,23 @@ module RSpecMixin
   end
 
   JSON_HEADERS = {"CONTENT_TYPE" => "application/json"}.freeze
+  # Writes must be same-origin; rack-test's default host is example.org.
+  WRITE_HEADERS = JSON_HEADERS.merge("HTTP_ORIGIN" => "http://example.org").freeze
 
   def get_json(path, data = {})
     get path, data, JSON_HEADERS
   end
 
   def post_json(path, data)
-    post path, data.to_json, JSON_HEADERS
+    post path, data.to_json, WRITE_HEADERS
   end
 
   def put_json(path, data)
-    put path, data.to_json, JSON_HEADERS
+    put path, data.to_json, WRITE_HEADERS
   end
 
   def delete_json(path)
-    delete path, {}, JSON_HEADERS
+    delete path, {}, WRITE_HEADERS
   end
 end
 
@@ -118,4 +120,18 @@ RSpec.shared_examples_for :fetching_all_translations do
       end
     end
   end
+end
+
+module EnvironmentHelpers
+  def with_rack_env(name)
+    original = ENV["RACK_ENV"]
+    ENV["RACK_ENV"] = name
+    yield
+  ensure
+    ENV["RACK_ENV"] = original
+  end
+end
+
+RSpec.configure do |c|
+  c.include EnvironmentHelpers
 end

@@ -88,7 +88,9 @@ Autochthon.mount_point = "your_mount_point"
 
 ### Rails application with Simple (YAML) backend
 
-NOTE: this backend operates in memory only. Meaning that your translations will not be persisted anywhere.
+NOTE: this backend operates in memory only, per process. Meaning that your translations will not be persisted anywhere.
+It is meant for development and demos: constructing it in production (`Rails.env.production?`, or `RACK_ENV=production` outside Rails) raises `Autochthon::ConfigurationError`.
+For a demo host that runs with the production environment, opt in with `Autochthon::Backend::Simple.new(allow_in_production: true)`.
 
 Create file `config/initializers/autochthon.rb` with content:
 
@@ -103,16 +105,36 @@ Autochthon.mount_point = "your_mount_point"
 Add this to the routes:
 
 ```rb
-mount Autochthon::Web => Autochthon.mount_point, :as => 'autochthon''
+mount Autochthon::Web => Autochthon.mount_point, :as => 'autochthon'
 ```
 
-Probably you will want to authenticate. In case you are using [devise](https://github.com/plataformatec/devise) you can do:
+### Authorization
+
+Every request to the admin page and the JSON endpoints goes through the `authorize` hook (static assets such as `bundle.js` are served without it; they hold no translation data).
+It receives the request (a `Rack::Request`) and grants access when it returns a truthy value:
+
+```rb
+# config/initializers/autochthon.rb
+Autochthon.authorize = ->(request) { request.env['warden']&.user&.admin? }
+```
+
+Without a hook, requests are allowed in development and test and get `403 Forbidden` in every other environment, and a warning is logged at boot.
+The environment is `Rails.env` when Rails is loaded, else `APP_ENV` / `RACK_ENV` (development when unset).
+
+You can still wrap the mount in your router's authentication, e.g. with [devise](https://github.com/heartcombo/devise):
 
 ```rb
 authenticate(:admin) do
-  mount Autochthon::Web => '/autochthon', :as => Autochthon.mount_point
+  mount Autochthon::Web => '/autochthon', :as => 'autochthon'
 end
 ```
+
+### Cross-site request protection
+
+Write requests (POST, PUT, PATCH, DELETE) must be same-origin and `application/json`.
+Same-origin is proven by `Sec-Fetch-Site: same-origin`, or, when the browser does not send that header, by an `Origin` equal to the app's own scheme, host and port (forwarded headers are honoured, so set your proxy's `X-Forwarded-Proto`/`X-Forwarded-Host`).
+Other writes get `403 Forbidden`; a same-origin write with another content type gets `415 Unsupported Media Type`.
+The app no longer uses a session.
 
 ### Import
 
