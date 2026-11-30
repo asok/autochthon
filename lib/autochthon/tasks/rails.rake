@@ -5,7 +5,8 @@ require 'autochthon/backend/active_record'
 namespace :autochthon do
   desc "Reads all translations from yml files and inserts them into db"
   task import: :environment do
-    backend = Autochthon::Backend::Simple.new
+    # Only reads the YAML files, so the in-memory backend is fine in production.
+    backend = Autochthon::Backend::Simple.new(allow_in_production: true)
 
     locales = (ENV['LOCALES'] || '').split(',')
     locales = backend.available_locales if locales.empty?
@@ -16,7 +17,7 @@ namespace :autochthon do
       end
     end
 
-    if Autochthon.backend.class == Autochthon::Backend::ActiveRecord
+    if Autochthon.backend.is_a?(Autochthon::Backend::ActiveRecord)
       ActiveRecord::Base.transaction { fn.call }
     else
       fn.call

@@ -28,7 +28,7 @@ module Autochthon
       end
 
       def show_next_steps
-        say "\nNext: add `gem \"i18n-active_record\"` to your Gemfile (if missing), run `bin/rails db:migrate`, " \
+        say "\nNext: add `gem \"i18n-active_record\", \"~> 1.4\"` to your Gemfile (if missing), run `bin/rails db:migrate`, " \
             "then `bin/rails autochthon:import` to copy your YAML translations into the database."
       end
     end

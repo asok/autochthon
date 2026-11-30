@@ -21,6 +21,13 @@ RSpec.describe 'The tasks for rails' do
     end
     after { Rake::Task['autochthon:import'].reenable }
 
+    it 'reads the YAML files in any environment, production included',
+       with_backend: Autochthon::Backend::Redis do
+      Rake::Task['autochthon:import'].invoke
+
+      expect(Autochthon::Backend::Simple).to have_received(:new).with(allow_in_production: true)
+    end
+
     [
       Autochthon::Backend::ActiveRecord,
       Autochthon::Backend::Redis

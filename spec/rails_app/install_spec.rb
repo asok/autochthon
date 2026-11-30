@@ -8,7 +8,7 @@ require "tmpdir"
 # Boots a throwaway Rails app (in its own process, so Rails never leaks into
 # the rest of the suite), installs Autochthon with `rails g autochthon:install`
 # and exercises the mounted app with the ActiveRecord backend.
-RSpec.describe "Installing Autochthon in a Rails app", :rails_app do
+module RailsAppFixture
   REPO_ROOT = File.expand_path("../..", __dir__)
 
   APP_FILES = {
@@ -60,10 +60,12 @@ RSpec.describe "Installing Autochthon in a Rails app", :rails_app do
       require "rails/commands"
     RUBY
   }.freeze
+end
 
+RSpec.describe "Installing Autochthon in a Rails app" do
   def rails(*args)
     out, status = Bundler.with_unbundled_env do
-      Open3.capture2e({"RAILS_ENV" => "development", "BUNDLE_GEMFILE" => "#{REPO_ROOT}/Gemfile"},
+      Open3.capture2e({"RAILS_ENV" => "development", "BUNDLE_GEMFILE" => "#{RailsAppFixture::REPO_ROOT}/Gemfile"},
                       RbConfig.ruby, "bin/rails", *args, chdir: @root)
     end
     raise "bin/rails #{args.join(' ')} failed:\n#{out}" unless status.success?
@@ -81,7 +83,7 @@ RSpec.describe "Installing Autochthon in a Rails app", :rails_app do
 
   before(:all) do
     @root = Dir.mktmpdir("autochthon-rails-app")
-    APP_FILES.each do |path, content|
+    RailsAppFixture::APP_FILES.each do |path, content|
       FileUtils.mkdir_p(File.join(@root, File.dirname(path)))
       File.write(File.join(@root, path), content)
     end
@@ -97,7 +99,7 @@ RSpec.describe "Installing Autochthon in a Rails app", :rails_app do
 
       expect(migrations.size).to eq(1)
       expect(File.read(migrations.first))
-        .to include("class CreateTranslations < ActiveRecord::Migration[8.1]")
+        .to include("class CreateTranslations < ActiveRecord::Migration[#{ActiveRecord::Migration.current_version}]")
     end
 
     it "writes an initializer that sets the backend and the mount point" do
