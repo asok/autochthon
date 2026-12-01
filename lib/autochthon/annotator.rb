@@ -65,18 +65,32 @@ module Autochthon
 
         locale = options[:locale] || self.locale
         lookup = options.slice(:scope, :separator)
-        # A result that came from a default: is not the key's value, so saving
-        # it under the key would be wrong; leave it unannotated.
-        return result unless exists?(key, locale, **lookup)
-
         # Recorded in the default separator's form, the one the API takes.
         full_key = normalize_keys(nil, key, lookup[:scope], lookup[:separator]).join(default_separator)
+        return result unless autochthon_annotatable?(key, full_key, locale, lookup)
+
         annotator.annotate(result, key: full_key, locale: locale.to_s)
       end
 
       # I18n aliases t to the original translate, so alias it again here.
       def t(...)
         translate(...)
+      end
+
+      private
+
+      # Keys used as formats are skipped (Autochthon.unannotated_keys). Else
+      # only text stored under the key as a String can be saved back to it:
+      # not a result that came from a default: (the key is missing), nor one
+      # a stored proc, plural Hash or Symbol link produced.
+      def autochthon_annotatable?(key, full_key, locale, lookup)
+        !Autochthon.unannotated_key?(full_key) && autochthon_stored_value(key, locale, lookup).is_a?(String)
+      end
+
+      # The value stored under the key, unresolved, or a MissingTranslation.
+      # Asks the backend directly, so the lookup is not annotated itself.
+      def autochthon_stored_value(key, locale, lookup)
+        catch(:exception) { backend.translate(locale, key, **lookup, resolve: false) }
       end
     end
   end

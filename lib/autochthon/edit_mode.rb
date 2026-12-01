@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'annotator'
 require_relative 'configuration'
 
 module Autochthon
@@ -9,6 +10,12 @@ module Autochthon
     # Needs a mount point, which serves the editor script and the API.
     def self.enabled_for?(request)
       Environment.development? && !Autochthon.mount_point.nil? && Autochthon.authorized?(request)
+    end
+
+    # Whether the current request is being rendered in edit mode (the
+    # middleware is annotating its translations).
+    def self.active?
+      !Annotator.current.nil?
     end
   end
 end

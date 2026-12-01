@@ -127,6 +127,29 @@ Under Rails the engine installs `Autochthon::Middleware`. Edit mode is on for a 
 
 Outside edit mode (other environments, unauthorized requests) pages are left unchanged. Outside Rails, add the middleware yourself (`use Autochthon::Middleware`) in front of the app that renders your pages.
 
+### What is not annotated
+
+Edit mode only annotates text it can save back to the key it came from, and leaves alone values that code uses rather than shows:
+
+* **Keys used as formats.** `I18n.l`, the number helpers and `Array#to_sentence` read `date.*`, `time.*`, `number.*`, `i18n.*` and `support.*` keys as formats, so these are never annotated and dates, times and numbers render in edit mode as they do normally. The patterns are shell-style globs (`*` matches dots too) matched against the full key. Extend or replace the list in an initializer:
+
+  ```ruby
+  # config/initializers/autochthon.rb
+  Autochthon.unannotated_keys += %w[datetime.* activerecord.errors.*] # extend
+  Autochthon.unannotated_keys = %w[date.* time.*]                      # or replace
+  Autochthon.unannotated_keys = nil                                    # back to the default
+  ```
+
+* **Values that are not stored as a String**: Arrays, Hashes, results of a `default:`, of a Proc translation, of pluralization (`count:`) or of a Symbol link (the key it links to is annotated instead).
+
+### Fragment caching
+
+Under Rails, edit-mode requests bypass the fragment cache: the `cache` view helper, `render collection:, cached: true` and `read_fragment`/`write_fragment` neither read nor write it (the controller's `perform_caching` reads false). Fragments cached by normal requests are not shown in edit mode, and annotated fragments are never cached for normal users. Since `perform_caching` is off, the controller's own `cache` blocks are skipped too, as is anything else that checks it. Direct `Rails.cache` calls in your own code are not bypassed.
+
+### Trade-off: comparing strings
+
+In edit mode an annotated `I18n.t` result is not equal to the plain text: it carries invisible markers. Code that compares strings against `I18n.t(...)` (`params[:status] == t("status.active")`, `case` over translated labels, string keys built from translations) may behave differently in edit mode than normally. Add such keys to `Autochthon.unannotated_keys`, or compare against keys rather than translated text.
+
 ## Security
 
 ### The `authorize` hook
