@@ -21,6 +21,7 @@ module RailsAppFixture
       require "rails"
       require "active_record/railtie"
       require "action_controller/railtie"
+      require "action_mailer/railtie"
       require "i18n/active_record"
       require "autochthon"
 

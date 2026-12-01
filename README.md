@@ -123,7 +123,23 @@ Under Rails the engine installs `Autochthon::Middleware`. Edit mode is on for a 
 
 * the String results of `I18n.t` are wrapped in invisible zero-width Unicode markers carrying a short per-request id,
 * HTML responses get, before `</body>`, a JSON block (`<script type="application/json" id="autochthon-keys">`) mapping each id to its key and locale, and the `dialog.js` and `editor.js` scripts from the mount point. They are external and same-origin, so they work under a strict Content Security Policy without nonces,
-* the editor script strips the markers from the page's text and opens the dialog when translated text is clicked. Values are written to the page with `textContent`, never as HTML.
+* the editor script strips the markers from the page's text, attributes and `<title>`, and opens the dialog when translated text is clicked. Values are written to the page with `textContent`, never as HTML.
+
+Translations that are not clickable text, such as a `placeholder`, `title`, `alt` or `value` attribute, the page `<title>` or an `<option>` in a `<select>`, are edited from a context menu: **right-click** an element showing translations to list every translation it shows (its text and attributes, those of the elements around it, the options of a `<select>`) plus the page's own (its `<title>`, any translated `<meta>` content), and pick one to open the dialog. Elsewhere, and when you hold **Shift**, right-click opens the browser's own menu. Clicking a form control (an input, select or textarea) works as normal; use the context menu for those.
+
+### Where markers are removed
+
+Markers only reach places where the editor decodes them. In edit mode the middleware removes them:
+
+* from the contents of `<script>` and `<style>` elements in HTML pages,
+* from HTML responses without a `</body>` (fragments, which get no editor),
+* from every non-HTML response: JSON, CSV, `send_data`, `send_file` and other file bodies, and streamed bodies (`ActionController::Live`, Rack streaming bodies). They are stripped chunk by chunk as they stream, so large files and long streams are never held in memory. Their `content-length` is dropped (the length changes), and file bodies lose `to_path`, so `Rack::Sendfile` does not hand them to the web server in edit mode. A file served while the request translated nothing (it cannot hold the request's markers) is left alone.
+
+Responses with a `content-encoding` (e.g. compressed by the app) and partial content (`206`, whose byte range stripping would break) are passed through unchanged.
+
+Under Rails, mailers render and deliver with annotation suspended: mail (subject, headers, parts, layouts, and whatever `before_deliver`/`after_deliver` callbacks, interceptors and observers translate) sent during an edit-mode request carries no markers, and the mailer's own fragment cache only ever holds unannotated fragments. Suspending annotation was chosen over stripping markers at delivery, which would have to rewrite every encoded header and MIME part (attachments included) and would miss mail rendered but not delivered, such as previews. Mail built with `Mail.new` directly, outside ActionMailer, is not covered.
+
+The editor decodes the page once, when it loads. Markers stay in content it does not reach: `<template>` and `<noscript>` contents, content added later (Turbo frames and streams, script-rendered HTML), and what scripts that run before it read from the page.
 
 Outside edit mode (other environments, unauthorized requests) pages are left unchanged. Outside Rails, add the middleware yourself (`use Autochthon::Middleware`) in front of the app that renders your pages.
 
@@ -149,6 +165,8 @@ Under Rails, edit-mode requests bypass the fragment cache: the `cache` view help
 ### Trade-off: comparing strings
 
 In edit mode an annotated `I18n.t` result is not equal to the plain text: it carries invisible markers. Code that compares strings against `I18n.t(...)` (`params[:status] == t("status.active")`, `case` over translated labels, string keys built from translations) may behave differently in edit mode than normally. Add such keys to `Autochthon.unannotated_keys`, or compare against keys rather than translated text.
+
+The same holds for translated text the request passes on rather than renders: a translation handed to a mailer as an argument (rather than translated in the mailer), or stored in the database or cache, keeps its markers. Markers are Unicode characters, so re-encoding a translation into a legacy encoding (e.g. `encode("Windows-1252")` for a CSV) raises in edit mode, and markers escaped by the app (`\u2063` in ASCII-only JSON) are not stripped.
 
 ## Security
 

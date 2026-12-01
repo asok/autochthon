@@ -7,6 +7,8 @@
 - **In-context editing (development).** Click translated text on any page of a Rails app to edit it in a dialog showing its key, locale and raw value; "Save & reload" stores it. `Autochthon::Middleware` (installed by the engine) annotates `I18n.t` output with zero-width markers in edit mode, which is on in development for requests the `authorize` hook grants, and injects a key table and the `editor.js`/`dialog.js` scripts into HTML pages.
 - `GET /translations/lookup?locale=&key=` returns the raw stored value of one key.
 - **Safe annotation scope.** Edit mode leaves keys used as formats unannotated (`Autochthon.unannotated_keys`, default `date.* time.* number.* i18n.* support.*`; extend or replace it), as well as text not stored as a String under its key (procs, plurals, links, defaults), so dates, times and numbers render as normal. Under Rails, edit-mode requests neither read nor write the fragment cache.
+- **In-context editing of attributes and special contexts.** Right-click a translated element to edit the translations it shows outside its clickable text: `placeholder`, `title`, `alt` and `value` attributes (and any other attribute), the page `<title>`, and `<option>` text (from the `<select>`). The editor strips markers from every attribute and from the page title.
+- **Markers kept where they belong.** In edit mode the middleware strips markers from `<script>` and `<style>` contents, from HTML fragments, and from every non-HTML response (JSON, CSV, files, streams), streaming large bodies chunk by chunk. Under Rails, mail renders and delivers with annotation suspended, so it carries no markers.
 
 ## 1.0.0
 
