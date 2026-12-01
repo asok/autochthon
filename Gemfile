@@ -41,4 +41,6 @@ group :test do
   gem "sqlite3"
   # Boots a throwaway Rails app to exercise the install generator end to end.
   gem "railties", *rails
+  # Mail rendered during an edit-mode request must carry no markers.
+  gem "actionmailer", *rails
 end

@@ -27,6 +27,15 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
             title: "Shop"
           greeting: "Hello, %{name}!"
           footer: "Made by %{name}"
+          page_title: "Shop | Home"
+          search:
+            placeholder: "Search the shop"
+            submit: "Search"
+            help: "Type a product name"
+          logo:
+            alt: "Shop logo"
+          sort:
+            newest: "Newest first"
       YAML
       'app/controllers/application_controller.rb' => <<~RUBY,
         class ApplicationController < ActionController::Base
@@ -39,12 +48,21 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
       RUBY
       'app/views/layouts/application.html.erb' => <<~ERB,
         <!doctype html>
-        <html><head><title>Shop</title></head><body><%= yield %></body></html>
+        <html><head><title><%= t("page_title") %></title></head><body><%= yield %></body></html>
       ERB
       'app/views/pages/show.html.erb' => <<~ERB,
         <h1><%= t("shop.title") %></h1>
         <p id="greeting"><%= t("greeting", name: "Ada") %></p>
         <footer><%= t("footer", name: "Ada") %></footer>
+        <form action="/" onsubmit="return false">
+          <img id="logo" alt="<%= t("logo.alt") %>" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="20" height="20">
+          <input id="search" name="q" placeholder="<%= t("search.placeholder") %>" title="<%= t("search.help") %>">
+          <input id="submit" type="submit" value="<%= t("search.submit") %>">
+          <select id="sort" name="sort">
+            <option value="new"><%= t("sort.newest") %></option>
+            <option value="old">Oldest first</option>
+          </select>
+        </form>
       ERB
       'config.ru' => <<~RUBY
         require_relative "config/environment"
@@ -140,5 +158,96 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     expect(page).to have_no_css('script#autochthon-keys', visible: false)
     expect(page).to have_no_css('script[src="/autochthon/editor.js"]', visible: false)
     expect(page.html).not_to match(markers)
+  end
+
+  def attribute_of(selector, name)
+    page.evaluate_script("document.querySelector(#{selector.to_json}).getAttribute(#{name.to_json})")
+  end
+
+  def title_of_document
+    page.evaluate_script('document.title')
+  end
+
+  # Right-clicks the element and picks the translation from Autochthon's menu.
+  def edit_from_menu(selector, key)
+    find(:css, selector).right_click
+    within(:css, '[data-autochthon="menu"]') { find(:css, 'button', text: key).click }
+  end
+
+  def save_in_dialog(key:, from:, to:)
+    within(:css, 'dialog[open]') do
+      expect(page).to have_css('[data-autochthon="key"]', text: key)
+      expect(find(:css, 'textarea').value).to eq(from)
+      find(:css, 'textarea').set(to)
+      click_button 'Save & reload'
+    end
+    expect(page).to have_no_css('dialog[open]')
+  end
+
+  {
+    'placeholder' => ['#search', 'search.placeholder', 'Search the shop', 'Find a product'],
+    'title' => ['#search', 'search.help', 'Type a product name', 'Type any product name'],
+    'alt' => ['#logo', 'logo.alt', 'Shop logo', 'The shop logo'],
+    'value' => ['#submit', 'search.submit', 'Search', 'Go']
+  }.each do |attribute, (selector, key, from, to)|
+    it "edits a translated #{attribute} attribute from the element's context menu" do
+      visit '/'
+      expect(page).to have_css("#{selector}[data-autochthon-attributes~=#{attribute}]")
+      expect(attribute_of(selector, attribute)).to eq(from)
+
+      edit_from_menu(selector, key)
+      save_in_dialog(key: key, from: from, to: to)
+
+      expect(page).to have_css("#{selector}[data-autochthon-attributes~=#{attribute}]")
+      expect(attribute_of(selector, attribute)).to eq(to)
+    end
+  end
+
+  it 'edits the page title from the context menu of any translated element' do
+    visit '/'
+    expect(page).to have_css('h1[data-autochthon-key]')
+    expect(title_of_document).to eq('Shop | Home')
+
+    edit_from_menu('h1', 'page_title')
+    save_in_dialog(key: 'page_title', from: 'Shop | Home', to: 'Shop | Welcome')
+
+    expect(page).to have_css('h1[data-autochthon-key]')
+    expect(title_of_document).to eq('Shop | Welcome')
+  end
+
+  it "edits an option's text from its select's context menu" do
+    visit '/'
+    expect(page).to have_css('option[data-autochthon-key="sort.newest"]', visible: false)
+
+    edit_from_menu('#sort', 'sort.newest')
+    save_in_dialog(key: 'sort.newest', from: 'Newest first', to: 'Latest first')
+
+    expect(page).to have_select('sort', options: ['Latest first', 'Oldest first'])
+  end
+
+  it 'leaves no markers in attributes, the page title or option text once the script has run' do
+    visit '/'
+
+    expect(page).to have_css('#search[data-autochthon-attributes]')
+    expect(page.evaluate_script('document.documentElement.outerHTML')).not_to match(markers)
+  end
+
+  it "leaves Shift+right-click to the browser's own menu" do
+    visit '/'
+    expect(page).to have_css('h1[data-autochthon-key]')
+
+    find(:css, 'h1').right_click(:shift)
+    expect(page).to have_no_css('[data-autochthon="menu"]:not([hidden])')
+    find(:css, 'h1').right_click
+    expect(page).to have_css('[data-autochthon="menu"]:not([hidden])')
+  end
+
+  it 'closes the menu on Escape' do
+    visit '/'
+    find(:css, '#logo').right_click
+    expect(page).to have_css('[data-autochthon="menu"]:not([hidden])')
+
+    find(:css, 'body').send_keys(:escape)
+    expect(page).to have_no_css('[data-autochthon="menu"]:not([hidden])')
   end
 end

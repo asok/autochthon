@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe 'Gemfile Rails selection' do
-  let(:rails_components) { %w[activerecord railties] }
+  let(:rails_components) { %w[activerecord railties actionmailer] }
 
   def dependencies(rails_version)
     previous = ENV['RAILS_VERSION']

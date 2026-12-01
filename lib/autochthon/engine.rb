@@ -24,6 +24,13 @@ module Autochthon
       end
     end
 
+    # Mailers render without markers (UnannotatedMail).
+    initializer 'autochthon.unannotated_mail' do
+      ActiveSupport.on_load(:action_mailer) do
+        prepend Autochthon::UnannotatedMail
+      end
+    end
+
     # Runs after config/initializers, where Autochthon.authorize is set.
     config.after_initialize do
       Autochthon.warn_if_unprotected
