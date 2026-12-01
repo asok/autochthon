@@ -1,16 +1,66 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <title>Autochthon</title>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <meta name="google" content="notranslate" />
-    <meta name="path" content="<%= request.path %>" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <title>Autochthon</title>
+    <link rel="stylesheet" href="<%= url('/admin.css', false) %>">
   </head>
-  <body>
-    <div id="content"></div>
-    <div id="spinner"></div>
+  <%# Every <%= escapes HTML (Erubi, escape: true); <%== is raw and only used for literals. %>
+  <body data-mount-point="<%= request.script_name %>">
+    <header>
+      <h1>Translations</h1>
+      <%# Page-wide controls, such as the edit-mode toggle, go here. %>
+    </header>
 
-    <script src="<%= request.path.end_with?('/') ? "#{request.path}bundle.js" : "#{request.path}/bundle.js" %>"></script>
+    <main>
+      <form method="get" action="<%= url('/', false) %>" role="search">
+        <label>Search
+          <input type="search" name="q" value="<%= @query %>" placeholder="Key or value">
+        </label>
+        <label>Locale
+          <select name="locale" data-autochthon-submit>
+            <option value="">All locales</option>
+            <% @locales.each do |locale| %>
+              <option value="<%= locale %>"<%== ' selected' if locale == @locale %>><%= locale %></option>
+            <% end %>
+          </select>
+        </label>
+        <button type="submit">Filter</button>
+      </form>
+
+      <p class="count"><%= @translations.size %> of <%= @total %> translations</p>
+
+      <% if @translations.empty? %>
+        <p>No translations match.</p>
+      <% else %>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Key</th>
+              <th scope="col">Locale</th>
+              <th scope="col">Value</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @translations.each do |translation| %>
+              <tr>
+                <td class="key"><code><%= translation[:key] %></code></td>
+                <td class="locale"><%= translation[:locale] %></td>
+                <td class="value"><%= translation[:value] %></td>
+                <td class="actions">
+                  <button type="button" data-key="<%= translation[:key] %>" data-locale="<%= translation[:locale] %>">Edit</button>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </main>
+
+    <script src="<%= url('/dialog.js', false) %>"></script>
+    <script src="<%= url('/admin.js', false) %>"></script>
   </body>
 </html>

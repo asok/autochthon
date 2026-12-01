@@ -11,6 +11,14 @@
 - **Markers kept where they belong.** In edit mode the middleware strips markers from `<script>` and `<style>` contents, from HTML fragments, and from every non-HTML response (JSON, CSV, files, streams), streaming large bodies chunk by chunk. Under Rails, mail renders and delivers with annotation suspended, so it carries no markers.
 - **Plain "Save" updates the page in place.** Next to "Save & reload", the in-context dialog's **Save** stores the value and shows it, as text, in every occurrence of the key on the page (text, attributes, `<option>`s, the page title) without a reload. A value with interpolation variables or HTML is stored and its elements are marked stale (dashed outline, "Reload to see changes" notice) instead, so the page never shows an incorrect rendering. The dialog lists the value's interpolation variables. `AutochthonDialog.open` takes an optional `onSave` callback; the plain "Save" button only appears when one is given.
 
+### Changed
+
+- **Admin page rewritten as server-rendered HTML.** The admin page is now an ERB view with a small stylesheet and script served from the mount point, with no inline scripts or styles (strict-CSP friendly). It lists the String translations, searches keys and values (`?q=`) and filters by locale (`?locale=`) on the server, and edits a row in the same dialog as in-context editing; **Save** shows the new value in the row. Keys, locales and values are HTML-escaped by default (views render with Erubi, now a runtime dependency).
+
+### Removed
+
+- The frozen 2016 React bundle (`public/bundle.js`) and its unbuildable JavaScript source and toolchain (`web/`).
+
 ## 1.0.0
 
 The "maintained again" release for Rails 8.1.

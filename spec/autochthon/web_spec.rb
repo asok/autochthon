@@ -17,6 +17,130 @@ RSpec.describe Autochthon::Web,
     end
   end
 
+  describe "the admin page" do
+    def admin_page(params = {}, env = {})
+      get '/', params, env
+      expect(last_response).to be_ok
+      Capybara.string(last_response.body)
+    end
+
+    def rows(page)
+      page.all(:css, 'tbody tr').map do |row|
+        row.all(:css, 'td').first(3).map(&:text)
+      end
+    end
+
+    # Only the translations stored here, not the YAML files of loaded gems.
+    around do |example|
+      load_path, I18n.load_path = I18n.load_path, []
+      example.run
+    ensure
+      I18n.load_path = load_path
+    end
+
+    before do
+      Autochthon.backend.store_translations(:en, {shop: {title: 'Shop', cart: 'Your cart'}, greeting: 'Hello'})
+      Autochthon.backend.store_translations(:pl, {shop: {title: 'Sklep'}, greeting: 'Cześć'})
+    end
+
+    it 'lists every String translation as key, locale and value, sorted by key then locale' do
+      expect(rows(admin_page)).to eq([
+        ['greeting',   'en', 'Hello'],
+        ['greeting',   'pl', 'Cześć'],
+        ['shop.cart',  'en', 'Your cart'],
+        ['shop.title', 'en', 'Shop'],
+        ['shop.title', 'pl', 'Sklep']
+      ])
+    end
+
+    it 'escapes the keys, locales and values it shows' do
+      Autochthon.backend.store_translations(:en, {'x<b>' => %q(<script>alert("v")</script> & 'q')})
+
+      page = admin_page
+      expect(last_response.body).not_to include('<script>alert', 'x<b>')
+      expect(rows(page)).to include(['x<b>', 'en', %q(<script>alert("v")</script> & 'q')])
+    end
+
+    it 'searches keys and values, ignoring case, with ?q=' do
+      expect(rows(admin_page(q: 'CART'))).to eq([['shop.cart', 'en', 'Your cart']])
+      expect(rows(admin_page(q: 'sklep'))).to eq([['shop.title', 'pl', 'Sklep']])
+      expect(rows(admin_page(q: 'shop.')).map(&:first)).to eq(%w[shop.cart shop.title shop.title])
+    end
+
+    it 'shows the search in the search field' do
+      expect(admin_page(q: 'cart')).to have_field('q', with: 'cart')
+    end
+
+    it 'lists everything for a blank search' do
+      expect(rows(admin_page(q: '  ')).size).to eq(5)
+    end
+
+    it 'ignores a search or locale that is not a plain value' do
+      expect(rows(admin_page('q' => ['x'], 'locale' => {'a' => 'pl'})).size).to eq(5)
+    end
+
+    it 'filters by locale with ?locale=' do
+      expect(rows(admin_page(locale: 'pl'))).to eq([['greeting', 'pl', 'Cześć'], ['shop.title', 'pl', 'Sklep']])
+    end
+
+    it 'combines the locale filter with the search' do
+      expect(rows(admin_page(locale: 'en', q: 'shop'))).to eq([['shop.cart', 'en', 'Your cart'], ['shop.title', 'en', 'Shop']])
+    end
+
+    it 'offers every listed locale in the locale filter, the chosen one selected' do
+      page = admin_page(locale: 'pl')
+
+      expect(page.all(:css, 'select[name=locale] option').map { |o| [o.text, o.value] })
+        .to eq([['All locales', ''], %w[en en], %w[pl pl]])
+      expect(page).to have_select('locale', selected: 'pl')
+    end
+
+    it 'lists nothing, and says so, for a locale with no translations' do
+      page = admin_page(locale: 'de')
+
+      expect(rows(page)).to be_empty
+      expect(page).to have_css('p', text: 'No translations match.')
+    end
+
+    it 'keeps showing a requested locale that has no translations as the active filter' do
+      expect(admin_page(locale: 'de')).to have_select('locale', selected: 'de')
+    end
+
+    it 'loads its stylesheet and scripts, the shared dialog among them, from the mount point' do
+      page = admin_page({}, 'SCRIPT_NAME' => '/autochthon')
+
+      expect(page.all(:css, 'script', visible: :all).map { |s| s[:src] })
+        .to eq(%w[/autochthon/dialog.js /autochthon/admin.js])
+      expect(page.all(:css, 'link[rel=stylesheet]', visible: :all).map { |l| l[:href] })
+        .to eq(%w[/autochthon/admin.css])
+      expect(page).to have_css('body[data-mount-point="/autochthon"]')
+      expect(page).to have_css('form[action="/autochthon/"]')
+    end
+
+    it 'has no inline script, style or event handler, so a strict CSP allows it' do
+      body = admin_page.native.to_html
+
+      expect(body).not_to match(/<script(?![^>]*\ssrc=)[^>]*>/)
+      expect(body).not_to match(/<style\b|\sstyle=|\son[a-z]+=/i)
+    end
+
+    it 'gives each row an edit button naming its key and locale' do
+      button = admin_page(q: 'Sklep').find(:css, 'tbody tr button')
+
+      expect(button.text).to eq('Edit')
+      expect(button['data-key']).to eq('shop.title')
+      expect(button['data-locale']).to eq('pl')
+    end
+
+    %w[admin.js admin.css dialog.js].each do |asset|
+      it "serves #{asset}" do
+        get "/#{asset}"
+
+        expect(last_response).to be_ok
+      end
+    end
+  end
+
   describe "GET /translations" do
     let!(:translation) do
       Autochthon.backend.store_translations(:en, 'key' => 'value')

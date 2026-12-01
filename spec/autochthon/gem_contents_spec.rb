@@ -33,8 +33,17 @@ RSpec.describe 'autochthon gem contents' do
     expect(gemspec.version).to eq(Gem::Version.new('1.0.0'))
   end
 
-  it 'ships the admin page view and the frozen JS bundle' do
-    expect(files).to include('views/index.erb', 'public/bundle.js')
+  it 'ships the admin page view and its stylesheet and script' do
+    expect(files).to include('views/index.erb', 'public/admin.css', 'public/admin.js')
+  end
+
+  it 'ships no prebuilt bundle and no JS toolchain' do
+    expect(files).not_to include('public/bundle.js')
+    expect(files.grep(%r{\Aweb/|package\.json|node_modules})).to be_empty
+  end
+
+  it 'renders its views with Erubi, which escapes HTML by default' do
+    expect(gemspec.runtime_dependencies.map(&:name)).to include('erubi')
   end
 
   it 'ships the in-context editor scripts' do
@@ -42,7 +51,7 @@ RSpec.describe 'autochthon gem contents' do
   end
 
   it 'ships only what the gem needs at runtime' do
-    expect(files).to all(match(%r{\A(lib/|views/|public/(bundle|editor|dialog)\.js\z|LICENSE\.txt\z|README\.md\z|CHANGELOG\.md\z)}))
+    expect(files).to all(match(%r{\A(lib/|views/|public/((admin|editor|dialog)\.js|admin\.css)\z|LICENSE\.txt\z|README\.md\z|CHANGELOG\.md\z)}))
   end
 
   it 'links the source and the changelog on RubyGems.org' do
