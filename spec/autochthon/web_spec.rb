@@ -29,6 +29,74 @@ RSpec.describe Autochthon::Web,
     end
   end
 
+  describe "GET /translations/lookup" do
+    before do
+      Autochthon.backend.store_translations(:en, {greeting: 'Hello, %{name}!', shop: {title: 'Shop'},
+                                                  date: {day_names: %w[Sunday Monday]}})
+      Autochthon.backend.store_translations(:pl, {greeting: 'Cześć, %{name}!'})
+    end
+
+    def lookup(params)
+      fetch_json "/translations/lookup", params
+      JSON.parse(last_response.body)
+    end
+
+    it 'serves the raw stored value, placeholders and all' do
+      expect(lookup(locale: 'en', key: 'greeting'))
+        .to eq('key' => 'greeting', 'locale' => 'en', 'value' => 'Hello, %{name}!')
+      expect(last_response.content_type).to eq('application/json')
+    end
+
+    it 'serves the value of the requested locale and nested key' do
+      expect(lookup(locale: 'pl', key: 'greeting')).to include('value' => 'Cześć, %{name}!')
+      expect(lookup(locale: 'en', key: 'shop.title')).to include('value' => 'Shop')
+    end
+
+    [{key: 'missing'}, {locale: 'de'}, {key: 'date.day_names'}, {key: 'shop'}].each do |params|
+      it "answers 404 for #{params.inspect}, which has no String value" do
+        lookup({locale: 'en', key: 'greeting'}.merge(params))
+
+        expect(last_response.status).to eq(404)
+        expect(JSON.parse(last_response.body)).to include('error')
+      end
+    end
+
+    [{key: ''}, {locale: ''}, {key: nil}, {locale: nil}].each do |params|
+      it "rejects #{params.inspect} with 422" do
+        fetch_json "/translations/lookup", {locale: 'en', key: 'greeting'}.merge(params).compact
+
+        expect(last_response.status).to eq(422)
+      end
+    end
+
+    {'cross-site' => {"HTTP_SEC_FETCH_SITE" => "cross-site"},
+     'no proof of origin' => {},
+     'another Origin' => {"HTTP_ORIGIN" => "http://evil.example"}}.each do |name, headers|
+      it "refuses a request with #{name} with 403, like the write endpoints" do
+        get "/translations/lookup", {locale: 'en', key: 'greeting'}, RSpecMixin::JSON_HEADERS.merge(headers)
+
+        expect(last_response.status).to eq(403)
+      end
+    end
+
+    it 'accepts a request whose Origin matches' do
+      get "/translations/lookup", {locale: 'en', key: 'greeting'},
+          RSpecMixin::JSON_HEADERS.merge("HTTP_ORIGIN" => "http://example.org")
+
+      expect(last_response).to be_ok
+    end
+
+    it 'goes through the authorize hook' do
+      Autochthon.authorize = ->(_request) { false }
+
+      fetch_json "/translations/lookup", locale: 'en', key: 'greeting'
+
+      expect(last_response.status).to eq(403)
+    ensure
+      Autochthon.authorize = nil
+    end
+  end
+
   describe "POST /translations" do
     it 'stores the 1 level translation' do
       post_json "/translations", {locale: 'en', key: 'foo', value: 'bar'}

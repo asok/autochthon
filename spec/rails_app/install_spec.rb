@@ -1,76 +1,13 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "fileutils"
-require "open3"
-require "tmpdir"
+require_relative "../support/rails_app_fixture"
 
-# Boots a throwaway Rails app (in its own process, so Rails never leaks into
-# the rest of the suite), installs Autochthon with `rails g autochthon:install`
+# Installs Autochthon in a throwaway Rails app with `rails g autochthon:install`
 # and exercises the mounted app with the ActiveRecord backend.
-module RailsAppFixture
-  REPO_ROOT = File.expand_path("../..", __dir__)
-
-  APP_FILES = {
-    "config/boot.rb" => <<~RUBY,
-      ENV["BUNDLE_GEMFILE"] ||= "#{REPO_ROOT}/Gemfile"
-      require "bundler/setup"
-    RUBY
-    "config/application.rb" => <<~RUBY,
-      require_relative "boot"
-      require "rails"
-      require "active_record/railtie"
-      require "action_controller/railtie"
-      require "i18n/active_record"
-      require "autochthon"
-
-      module Dummy
-        class Application < Rails::Application
-          config.load_defaults 8.1
-          config.eager_load = false
-          config.logger = Logger.new(nil)
-          config.secret_key_base = "x" * 64
-        end
-      end
-    RUBY
-    "config/environment.rb" => <<~RUBY,
-      require_relative "application"
-      Rails.application.initialize!
-    RUBY
-    "config/database.yml" => <<~YAML,
-      development:
-        adapter: sqlite3
-        database: db/development.sqlite3
-    YAML
-    "config/routes.rb" => <<~RUBY,
-      Rails.application.routes.draw do
-      end
-    RUBY
-    "config/locales/en.yml" => <<~YAML,
-      en:
-        greeting: "Hello from YAML"
-    YAML
-    "Rakefile" => <<~RUBY,
-      require_relative "config/application"
-      Rails.application.load_tasks
-    RUBY
-    "bin/rails" => <<~RUBY
-      APP_PATH = File.expand_path("../config/application", __dir__)
-      require_relative "../config/boot"
-      require "rails/commands"
-    RUBY
-  }.freeze
-end
-
 RSpec.describe "Installing Autochthon in a Rails app" do
   def rails(*args)
-    out, status = Bundler.with_unbundled_env do
-      Open3.capture2e({"RAILS_ENV" => "development", "BUNDLE_GEMFILE" => "#{RailsAppFixture::REPO_ROOT}/Gemfile"},
-                      RbConfig.ruby, "bin/rails", *args, chdir: @root)
-    end
-    raise "bin/rails #{args.join(' ')} failed:\n#{out}" unless status.success?
-
-    out
+    RailsAppFixture.rails(@root, *args)
   end
 
   def runner(code)
@@ -82,11 +19,7 @@ RSpec.describe "Installing Autochthon in a Rails app" do
   end
 
   before(:all) do
-    @root = Dir.mktmpdir("autochthon-rails-app")
-    RailsAppFixture::APP_FILES.each do |path, content|
-      FileUtils.mkdir_p(File.join(@root, File.dirname(path)))
-      File.write(File.join(@root, path), content)
-    end
+    @root = RailsAppFixture.build
 
     @generator_output = rails("generate", "autochthon:install")
   end

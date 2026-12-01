@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **In-context editing (development).** Click translated text on any page of a Rails app to edit it in a dialog showing its key, locale and raw value; "Save & reload" stores it. `Autochthon::Middleware` (installed by the engine) annotates `I18n.t` output with zero-width markers in edit mode, which is on in development for requests the `authorize` hook grants, and injects a key table and the `editor.js`/`dialog.js` scripts into HTML pages.
+- `GET /translations/lookup?locale=&key=` returns the raw stored value of one key.
+
 ## 1.0.0
 
 The "maintained again" release for Rails 8.1.

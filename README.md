@@ -115,6 +115,18 @@ mount Autochthon::Web => Autochthon.mount_point, as: "autochthon"
 
 The admin page is then at `/autochthon`.
 
+## In-context editing
+
+In development, you can edit translations right on the pages of your app: click a piece of translated text to open a dialog with its key, locale and raw stored value (placeholders such as `%{name}` included), edit it, and **Save & reload**. The dialog edits the current locale; its "Other locales" link opens the admin page.
+
+Under Rails the engine installs `Autochthon::Middleware`. Edit mode is on for a request when the app runs in development, `Autochthon.mount_point` is set, and the `authorize` hook grants the request. In edit mode:
+
+* the String results of `I18n.t` are wrapped in invisible zero-width Unicode markers carrying a short per-request id,
+* HTML responses get, before `</body>`, a JSON block (`<script type="application/json" id="autochthon-keys">`) mapping each id to its key and locale, and the `dialog.js` and `editor.js` scripts from the mount point. They are external and same-origin, so they work under a strict Content Security Policy without nonces,
+* the editor script strips the markers from the page's text and opens the dialog when translated text is clicked. Values are written to the page with `textContent`, never as HTML.
+
+Outside edit mode (other environments, unauthorized requests) pages are left unchanged. Outside Rails, add the middleware yourself (`use Autochthon::Middleware`) in front of the app that renders your pages.
+
 ## Security
 
 ### The `authorize` hook
@@ -128,7 +140,7 @@ Autochthon.authorize = ->(request) { request.env["warden"]&.user&.admin? }
 
 Without a hook, requests are allowed in development and test and get `403 Forbidden` in every other environment. The environment is `Rails.env` when Rails is loaded, else `RACK_ENV` (development when unset). Outside development and test, a missing hook logs a warning at boot under Rails, or when the app is first built under plain Rack.
 
-The static `public/bundle.js` is served without the hook; it holds no translation data.
+The static `public/bundle.js`, `public/editor.js` and `public/dialog.js` are served without the hook; they hold no translation data.
 
 ### Protect the mount with a route constraint
 
@@ -170,6 +182,8 @@ The app does not use a session.
 ## What can be edited
 
 Only String translations are listed and editable. Arrays, Symbols, numbers, booleans, nil and Procs (such as `date.day_names` or `number.format.precision`) are not listed, on every backend.
+
+`GET /translations/lookup?locale=en&key=shop.title` answers the raw stored value of one key as `{"key", "locale", "value"}` JSON, or 404 when the backend has no String value for it. Like the writes, it must be same-origin (else 403).
 
 `POST /translations` requires a non-empty String `locale` and `key` and a String `value` (else 422; malformed JSON gets 400). It does not guard against a direct request that overwrites a non-String translation or a whole namespace with a String; the admin UI only offers String translations.
 

@@ -3,6 +3,9 @@
 require "i18n"
 require "autochthon/version"
 require "autochthon/configuration"
+require "autochthon/annotator"
+require "autochthon/edit_mode"
+require "autochthon/middleware"
 require "autochthon/web"
 require 'autochthon/engine'
 require 'autochthon/backend/simple'

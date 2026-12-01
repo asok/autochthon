@@ -20,6 +20,10 @@ module Autochthon
       name == "production"
     end
 
+    def self.development?
+      name == "development"
+    end
+
     # Development and test allow requests when no authorize hook is configured.
     def self.permissive?
       PERMISSIVE.include?(name)

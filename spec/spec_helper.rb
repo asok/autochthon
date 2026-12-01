@@ -38,6 +38,11 @@ module RSpecMixin
     get path, data, JSON_HEADERS
   end
 
+  # A same-origin fetch, as the in-context editing dialog makes.
+  def fetch_json(path, data = {})
+    get path, data, JSON_HEADERS.merge("HTTP_SEC_FETCH_SITE" => "same-origin")
+  end
+
   def post_json(path, data)
     post path, data.to_json, WRITE_HEADERS
   end
@@ -106,6 +111,16 @@ RSpec.configure do |c|
 
   c.before(:each, with_backend: Autochthon::Backend::Simple) do
     Autochthon.backend = Autochthon::Backend::Simple.new
+  end
+
+  # Makes Autochthon.backend I18n's backend too, as the host app does, so
+  # I18n.t reads the translations a spec stores (and annotates them).
+  c.before(:each, i18n_backend: :autochthon) do
+    @i18n_backend, I18n.backend = I18n.backend, Autochthon.backend
+  end
+
+  c.after(:each, i18n_backend: :autochthon) do
+    I18n.backend = @i18n_backend
   end
 end
 
