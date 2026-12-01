@@ -33,7 +33,7 @@ module Autochthon
     # script, so when present it decides; older clients fall back to Origin.
     def same_origin?
       fetch_site = request.get_header('HTTP_SEC_FETCH_SITE')
-      
+
       if fetch_site
         fetch_site == 'same-origin'
       else
@@ -70,9 +70,9 @@ module Autochthon
     end
 
     def expand_translation(key, value)
-      keys = key.split(I18n::Backend::Flatten::FLATTEN_SEPARATOR)
+      *keys, tail = key.split(I18n::Backend::Flatten::FLATTEN_SEPARATOR)
 
-      keys[0...-1].reverse.inject(keys.last => value) do |out, k|
+      keys.reverse.inject(tail => value) do |out, k|
         {k => out}
       end
     end
