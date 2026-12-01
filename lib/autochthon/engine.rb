@@ -28,6 +28,7 @@ module Autochthon
     initializer 'autochthon.unannotated_mail' do
       ActiveSupport.on_load(:action_mailer) do
         prepend Autochthon::UnannotatedMail
+        ActionMailer::MessageDelivery.prepend(Autochthon::UnannotatedMail::Delivery)
       end
     end
 

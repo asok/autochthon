@@ -12,20 +12,11 @@ module Autochthon
   class StrippedBody
     # Wraps an enumerable body (#each) or a streaming one (#call).
     def self.wrap(body)
-      body.respond_to?(:each) ? Enumerable.new(body) : Streaming.new(body)
-    end
-
-    # Calls the body's close, if it has one, as Rack requires.
-    module Closing
-      def close
-        @body.close if @body.respond_to?(:close)
-      end
+      body.respond_to?(:each) ? Each.new(body) : Streaming.new(body)
     end
 
     # An enumerable body: each yields the stripped chunks.
-    class Enumerable
-      include Closing
-
+    class Each
       def initialize(body)
         @body = body
       end
@@ -38,6 +29,11 @@ module Autochthon
         end
         rest = stripper.finish
         yield rest unless rest.empty?
+      end
+
+      # Rack requires the body's close, if it has one, to be called.
+      def close
+        @body.close if @body.respond_to?(:close)
       end
     end
 
@@ -63,8 +59,9 @@ module Autochthon
       end
 
       def write(chunk)
-        @stream.write(@stripper.call(chunk.to_s))
-        chunk.to_s.bytesize
+        chunk = chunk.to_s
+        @stream.write(@stripper.call(chunk))
+        chunk.bytesize
       end
 
       def <<(chunk)

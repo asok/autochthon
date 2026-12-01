@@ -13,10 +13,11 @@
 //   clicking them keeps working as normal),
 // - an element with translated attributes (placeholder, title, alt, value, or
 //   any other) gets data-autochthon-attributes listing them,
-// - right-clicking an element opens a menu of every translation it shows, its
-//   ancestors show, its <option>s show (for a <select>) and the page shows in
-//   <head> (its <title>, a <meta> description), each opening the dialog.
-//   Shift+right-click keeps the browser's own menu.
+// - right-clicking an element showing translations opens a menu of every
+//   translation it shows, its ancestors show, its <option>s show (for a
+//   <select>) and the page shows in <head> (its <title>, a <meta>
+//   description), each opening the dialog. Elsewhere, and on
+//   Shift+right-click, the browser's own menu opens.
 (function () {
   "use strict";
 
@@ -154,6 +155,8 @@
   }
 
   // What a right-click on the element can edit: nearest first, the page last.
+  // The page's own only come with the element's, so a right-click on
+  // untranslated content (a link, an image) keeps the browser's menu.
   function showsAt(target) {
     var found = [];
     var add = function (element) { (shows.get(element) || []).forEach(function (show) { addShow(found, show); }); };
@@ -162,6 +165,7 @@
       add(element);
       if (element.tagName === "SELECT") Array.prototype.forEach.call(element.options, add);
     }
+    if (!found.length) return found;
     pageShows.forEach(function (show) { addShow(found, show); });
     return found;
   }
@@ -216,8 +220,8 @@
   }
 
   function onClick(event) {
-    if (insideAutochthon(event.target) || event.target.closest(FORM_CONTROLS)) return;
-    var element = event.target.closest && event.target.closest("[data-autochthon-key]");
+    if (!event.target.closest || insideAutochthon(event.target) || event.target.closest(FORM_CONTROLS)) return;
+    var element = event.target.closest("[data-autochthon-key]");
     if (!element) return;
 
     event.preventDefault();

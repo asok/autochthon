@@ -28,10 +28,14 @@ module Autochthon
     # An id never needs this many bytes; a longer run is not a marker.
     MAX_PARTIAL = 256
 
-    # Strips the markers from one String in full.
-    def self.strip(string)
-      stripper = new
-      (stripper.call(string).b << stripper.finish).force_encoding(string.encoding)
+    # Every marker in a whole text (HTML, not binary data), an unmatched
+    # CLOSE included: a translation can open before a <script> and close in it.
+    TEXT_MARKER = Regexp.union(/#{Annotator::OPEN}[#{Annotator::DIGITS.join}]+#{Annotator::SEPARATOR}/o,
+                               Annotator::CLOSE)
+
+    # The text with every marker removed.
+    def self.strip(text)
+      text.gsub(TEXT_MARKER, '')
     end
 
     def initialize

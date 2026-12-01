@@ -54,6 +54,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
         <h1><%= t("shop.title") %></h1>
         <p id="greeting"><%= t("greeting", name: "Ada") %></p>
         <footer><%= t("footer", name: "Ada") %></footer>
+        <nav id="plain">Not translated</nav>
         <form action="/" onsubmit="return false">
           <img id="logo" alt="<%= t("logo.alt") %>" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="20" height="20">
           <input id="search" name="q" placeholder="<%= t("search.placeholder") %>" title="<%= t("search.help") %>">
@@ -240,6 +241,14 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     expect(page).to have_no_css('[data-autochthon="menu"]:not([hidden])')
     find(:css, 'h1').right_click
     expect(page).to have_css('[data-autochthon="menu"]:not([hidden])')
+  end
+
+  it "leaves the browser's own menu on elements that show no translation" do
+    visit '/'
+    expect(page).to have_css('h1[data-autochthon-key]')
+
+    find(:css, '#plain').right_click
+    expect(page).to have_no_css('[data-autochthon="menu"]:not([hidden])')
   end
 
   it 'closes the menu on Escape' do

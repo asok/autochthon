@@ -98,6 +98,7 @@ RSpec.describe 'Rendering a Rails page in edit mode' do
         class Notifier < ActionMailer::Base
           default from: "shop@example.com"
           layout "mailer"
+          before_deliver { headers["X-Shop"] = t("shop.title") }
 
           def welcome(to)
             mail(to: to)
@@ -262,6 +263,7 @@ RSpec.describe 'Rendering a Rails page in edit mode' do
       %w[editor@example.com visitor@example.com].each do |address|
         mail = mail_to(address)
         expect(mail.subject).to eq('Welcome to the shop')
+        expect(mail['X-Shop'].decoded).to eq('Shop')
         expect(mail.html_part.decoded).to include('<h1>Shop</h1>', '<p>Thanks for joining, Ada.</p>')
         expect(mail.text_part.decoded).to include("Shop\n", 'Thanks for joining, Ada.')
         texts_of(mail).each { |text| expect(text).not_to match(markers) }

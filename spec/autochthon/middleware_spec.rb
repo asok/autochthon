@@ -123,6 +123,20 @@ RSpec.describe Autochthon::Middleware, with_backend: Autochthon::Backend::Simple
       end
     end
 
+    context 'when a translation that opens before a <script> closes inside it' do
+      let(:host) do
+        ->(_env) { [200, {'content-type' => 'text/html'}, [page("<p>#{I18n.t('intro_html')}</script></p>")]] }
+      end
+
+      it 'strips the closing marker from the script' do
+        Autochthon.backend.store_translations(:en, intro_html: 'Shop<script>var a = 1;')
+
+        get '/'
+
+        expect(last_response.body).to include('<script>var a = 1;</script>')
+      end
+    end
+
     context 'when the response is an HTML fragment, with no </body> for the editor' do
       let(:host) { ->(_env) { [200, {'content-type' => 'text/html'}, ["<h1>#{I18n.t('shop.title')}</h1>"]] } }
 
@@ -182,17 +196,20 @@ RSpec.describe Autochthon::Middleware, with_backend: Autochthon::Backend::Simple
       end
     end
 
-    context 'when the body is a file' do
+    context 'when the body is a file the request wrote translations to' do
       let(:file) { Tempfile.new(['export', '.csv']) }
       let(:host) do
         path = file.path
-        ->(_env) { [200, {'content-type' => 'text/csv'}, Rack::Files::Iterator.new(path, [0...File.size(path)], {})] }
+        lambda do |_env|
+          I18n.t('shop.title')
+          [200, {'content-type' => 'text/csv'}, Rack::Files::Iterator.new(path, [0...File.size(path)], {})]
+        end
       end
 
       after { file.close! }
 
       it 'streams it with the markers stripped' do
-        File.binwrite(file.path, "#{Autochthon::Annotator.wrap(7, 'Shop')},1\n" * 10_000)
+        File.binwrite(file.path, "#{Autochthon::Annotator.wrap(1, 'Shop')},1\n" * 10_000)
 
         get '/'
 
@@ -206,6 +223,29 @@ RSpec.describe Autochthon::Middleware, with_backend: Autochthon::Backend::Simple
         get '/'
 
         expect(last_response.body.b).to eq(data)
+      end
+    end
+
+    context 'when the body is a file and nothing was translated' do
+      let(:host) { ->(_env) { Rack::Files.new(File.dirname(__FILE__)).call('PATH_INFO' => "/#{File.basename(__FILE__)}", 'REQUEST_METHOD' => 'GET') } }
+
+      it 'leaves it to be served from disk, its length intact' do
+        get '/'
+
+        expect(last_response.original_headers['content-length']).to eq(File.size(__FILE__).to_s)
+        expect(last_response.body).to eq(File.read(__FILE__))
+      end
+    end
+
+    context 'when the response is partial content' do
+      let(:host) do
+        ->(_env) { [206, {'content-type' => 'text/plain', 'content-range' => 'bytes 0-12/40'}, [I18n.t('shop.title')]] }
+      end
+
+      it 'passes it through, as its byte range would no longer match' do
+        get '/'
+
+        expect(last_response.body).to eq(Autochthon::Annotator.wrap(1, 'Shop'))
       end
     end
 

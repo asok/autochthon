@@ -18,5 +18,18 @@ module Autochthon
     def process(...)
       Annotator.annotating(nil) { super }
     end
+
+    # Prepended to ActionMailer::MessageDelivery: delivering runs the
+    # mailer's before/after_deliver callbacks, interceptors and observers,
+    # which may translate too.
+    module Delivery
+      def deliver_now(...)
+        Annotator.annotating(nil) { super }
+      end
+
+      def deliver_now!(...)
+        Annotator.annotating(nil) { super }
+      end
+    end
   end
 end
