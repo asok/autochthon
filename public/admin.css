@@ -25,6 +25,11 @@ header {
 
 h1 { font-size: 1.25rem; margin: 0.75rem 0; }
 
+.edit-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+.edit-mode p { margin: 0.75rem 0; }
+.edit-mode .hint { color: var(--muted); }
+[data-autochthon="edit-mode-error"] { color: #b00020; }
+
 form[role="search"] {
   display: flex;
   flex-wrap: wrap;

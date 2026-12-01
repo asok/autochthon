@@ -19,3 +19,9 @@ Autochthon.mount_point = "/autochthon"
 #   Autochthon.authorize = ->(request) { request.env["warden"]&.user&.admin? }
 #
 # Autochthon.authorize = ->(request) { false }
+
+# In-context edit mode is on by default in development; editors turn it on or
+# off for their own browser from the admin page, in any environment. Uncomment
+# to start with it off in development too:
+#
+# Autochthon.edit_mode_in_development = false

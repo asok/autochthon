@@ -5,6 +5,7 @@ require 'erubi'
 require 'json'
 require 'sinatra/base'
 require_relative 'configuration'
+require_relative 'edit_mode'
 
 module Autochthon
   class Web < Sinatra::Base
@@ -118,6 +119,8 @@ module Autochthon
       @translations = translations.select do |translation|
         (@locale.empty? || translation[:locale] == @locale) && matches?(translation, @query)
       end
+      @edit_mode = EditMode.enabled_for?(request)
+      @edit_mode_toggle = EditMode.toggleable?
       erb :index
     end
 
@@ -142,6 +145,22 @@ module Autochthon
       halt_with_error 404, "no String translation of #{key} in #{locale}" unless value.is_a?(String)
 
       {key: key, locale: locale, value: value}.to_json
+    end
+
+    # Turns edit mode on or off for this browser ({"enabled": true|false}),
+    # in any environment, by setting the signed edit-mode cookie (EditMode).
+    post '/edit_mode' do
+      content_type :json
+
+      halt_with_error 422, 'the request body must be a JSON object: {"enabled": true|false}' unless json.is_a?(Hash)
+      enabled = json[:enabled]
+      halt_with_error 422, "enabled must be true or false" unless [true, false].include?(enabled)
+
+      cookie = EditMode.cookie(enabled, request)
+      halt_with_error 503, "no secret signs the edit-mode cookie: set Autochthon.edit_mode_secret" unless cookie
+
+      response.set_cookie(EditMode::COOKIE, cookie)
+      {enabled: enabled}.to_json
     end
 
     post '/translations' do

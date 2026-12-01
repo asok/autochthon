@@ -42,6 +42,9 @@ module RailsAppFixture
       development:
         adapter: sqlite3
         database: db/development.sqlite3
+      production:
+        adapter: sqlite3
+        database: db/production.sqlite3
     YAML
     "config/routes.rb" => <<~RUBY,
       Rails.application.routes.draw do
@@ -83,14 +86,15 @@ module RailsAppFixture
     out
   end
 
-  # Starts `bin/rails server` in development on a free local port and waits
-  # until it accepts connections. Returns [pid, base_url, log_path].
-  def self.serve(root, timeout: 60)
+  # Starts `bin/rails server` in the environment (development by default) on
+  # a free local port and waits until it accepts connections. Returns
+  # [pid, base_url, log_path].
+  def self.serve(root, timeout: 60, env: "development")
     port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
     log = File.join(root, "log/server.log")
     FileUtils.mkdir_p(File.dirname(log))
     pid = Bundler.with_unbundled_env do
-      Process.spawn(ENV_VARS, RbConfig.ruby, "bin/rails", "server", "-b", "127.0.0.1", "-p", port.to_s,
+      Process.spawn(ENV_VARS.merge("RAILS_ENV" => env), RbConfig.ruby, "bin/rails", "server", "-b", "127.0.0.1", "-p", port.to_s,
                     chdir: root, out: log, err: log)
     end
 

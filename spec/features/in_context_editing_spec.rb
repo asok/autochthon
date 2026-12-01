@@ -120,6 +120,13 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     Capybara.app_host, Capybara.run_server = app_host, run_server
   end
 
+  # The dialog's value once loaded: it opens with the textarea empty and
+  # disabled, and fills it in when the lookup answers. Waits for that, rather
+  # than read the textarea while the lookup may still be in flight.
+  def loaded_value
+    find(:css, 'textarea:enabled').value
+  end
+
   def text_of(selector)
     page.evaluate_script("document.querySelector(#{selector.to_json}).textContent")
   end
@@ -148,7 +155,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     within(:css, 'dialog[open]') do
       expect(page).to have_css('[data-autochthon="key"]', text: 'greeting')
       expect(page).to have_css('[data-autochthon="locale"]', text: 'en')
-      expect(find(:css, 'textarea').value).to eq('Hello, %{name}!')
+      expect(loaded_value).to eq('Hello, %{name}!')
       expect(page).to have_link(href: '/autochthon/')
     end
   end
@@ -166,7 +173,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     visit '/'
     find(:css, 'footer').click
     within(:css, 'dialog[open]') do
-      expect(find(:css, 'textarea').value).to eq('Made by %{name}')
+      expect(loaded_value).to eq('Made by %{name}')
       find(:css, 'textarea').set('Made with care by %{name}')
       click_button 'Save & reload'
     end
@@ -201,7 +208,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
   def save_in_dialog(key:, from:, to:)
     within(:css, 'dialog[open]') do
       expect(page).to have_css('[data-autochthon="key"]', text: key)
-      expect(find(:css, 'textarea').value).to eq(from)
+      expect(loaded_value).to eq(from)
       find(:css, 'textarea').set(to)
       click_button 'Save & reload'
     end
@@ -296,7 +303,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
       find(:css, selector).click
       within(:css, 'dialog[open]') do
         expect(page).to have_css('[data-autochthon="key"]', text: key)
-        expect(find(:css, 'textarea').value).to eq(from)
+        expect(loaded_value).to eq(from)
         find(:css, 'textarea').set(to)
         click_button 'Save', exact: true
       end
@@ -386,14 +393,14 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     find(:css, '#greeting').click
 
     within(:css, 'dialog[open]') do
-      expect(find(:css, 'textarea').value).to eq('Hello, %{name}!')
+      expect(loaded_value).to eq('Hello, %{name}!')
       expect(page).to have_css('[data-autochthon="variables"] code', exact_text: '%{name}')
       click_button 'Cancel'
     end
 
     find(:css, 'h1').click
     within(:css, 'dialog[open]') do
-      expect(find(:css, 'textarea').value).to eq('Shop')
+      expect(loaded_value).to eq('Shop')
       expect(page).to have_no_css('[data-autochthon="variables"]')
     end
   end
@@ -403,7 +410,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     find(:css, '#price').click
 
     within(:css, 'dialog[open]') do
-      expect(find(:css, 'textarea').value).to eq('%<amount>.2f each')
+      expect(loaded_value).to eq('%<amount>.2f each')
       expect(page).to have_css('[data-autochthon="variables"] code', exact_text: '%<amount>.2f')
     end
   end
