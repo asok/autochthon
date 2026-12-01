@@ -43,6 +43,30 @@ module Autochthon
 
     def json
       @json ||= JSON.parse(request.body.read, symbolize_names: true)
+    rescue JSON::ParserError
+      halt_with_error 400, "the request body is not valid JSON"
+    end
+
+    def halt_with_error(status, message)
+      content_type :json
+      halt status, {error: message}.to_json
+    end
+
+    # The payload must be an object with a non-empty String locale and key
+    # and a String value; anything else is refused before reaching the backend.
+    def translation_params
+      halt_with_error 422, "the request body must be a JSON object" unless json.is_a?(Hash)
+
+      locale, key, value = json.values_at(:locale, :key, :value)
+      halt_with_error 422, "locale must be a non-empty String" unless present_string?(locale)
+      halt_with_error 422, "key must be a non-empty String" unless present_string?(key)
+      halt_with_error 422, "value must be a String" unless value.is_a?(String)
+
+      [locale, key, value]
+    end
+
+    def present_string?(object)
+      object.is_a?(String) && !object.empty?
     end
 
     def expand_translation(key, value)
@@ -66,9 +90,13 @@ module Autochthon
     post '/translations' do
       content_type :json
 
-      Autochthon.backend.store_translations(json[:locale],
-                                            expand_translation(json[:key], json[:value]),
-                                            escape: false).to_json
+      locale, key, value = translation_params
+
+      Autochthon.backend.store_translations(
+        locale, 
+        expand_translation(key, value),
+        escape: false
+      ).to_json
     end
   end
 end

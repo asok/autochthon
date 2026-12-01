@@ -26,7 +26,7 @@ module Autochthon
       end
 
       def all_for_locale(locale)
-        translate(locale, ".")
+        translations(do_init: true).fetch(locale.to_sym, {})
       end
     end
   end

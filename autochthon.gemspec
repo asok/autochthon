@@ -15,7 +15,16 @@ Gem::Specification.new do |spec|
 
   spec.required_ruby_version = ">= 3.3"
 
-  spec.files         = `git ls-files -z`.split("\x0").reject { |f| f.match(%r{^(test|spec|features)/}) }
+  spec.metadata = {
+    "source_code_uri" => "https://github.com/asok/autochthon",
+    "changelog_uri"   => "https://github.com/asok/autochthon/blob/master/CHANGELOG.md"
+  }
+
+  # Only what the gem needs at runtime: code (incl. generator templates), the
+  # admin page view, the frozen JS bundle, and the docs.
+  spec.files = `git ls-files -z`.split("\x0").grep(
+    %r{\A(lib/|views/|public/bundle\.js\z|LICENSE\.txt\z|README\.md\z|CHANGELOG\.md\z)}
+  )
   spec.bindir        = "exe"
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]

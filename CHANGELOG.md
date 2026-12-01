@@ -1,23 +1,32 @@
 # Changelog
 
-## Unreleased (1.0.0)
+## 1.0.0
+
+The "maintained again" release for Rails 8.1.
+
+### Breaking changes
+
+- **Ruby 3.3+ and Rails 8.1.** Older Ruby and Rails versions are no longer supported. Rails `main` is tested in CI, allowed to fail.
+- **Sinatra 4 and Rack 3.** The gem now requires `sinatra ~> 4.0` (Rack 3, as Rails 8.1 uses); `sinatra-contrib` is no longer a dependency.
+- **In-page editor removed.** The legacy right-click editor for missing translations (loaded with `//= require 'autochthon/application'`) depended on Sprockets and jQuery, so it cannot work on a default Rails 8 app. Remove that `require` line from your JavaScript manifest. In-context editing returns in 1.1.
+- **`autochthon:create` removed.** Its unversioned migration failed on Rails 5+. Run `bin/rails generate autochthon:install` and `bin/rails db:migrate` instead.
+- **Simple backend refuses production.** `Autochthon::Backend::Simple.new` raises `Autochthon::ConfigurationError` in production (`Rails.env`, else `RACK_ENV`). Use the ActiveRecord or Redis backend, or pass `allow_in_production: true`.
+- **Access denied by default outside development and test.** Configure `Autochthon.authorize = ->(request) { ... }` (a truthy result grants access); without it every request gets 403 and a warning is logged at boot.
+- **Same-origin JSON writes.** Write requests must be same-origin (`Sec-Fetch-Site: same-origin`, or a matching `Origin`) and `application/json`; others get 403 (cross-origin) or 415 (wrong content type).
+- **String translations only.** `GET /translations` (and `Backend#all`) lists only String translations on every backend, skipping Arrays, Symbols, Numerics, booleans, nil and Procs such as `date.day_names` or `number.format.precision`. `POST /translations` answers 422 with a JSON `error` and stores nothing unless `locale` and `key` are non-empty Strings and `value` is a String; malformed JSON gets 400. The API does not guard against direct requests that overwrite non-String translations or namespaces; the admin UI only offers String translations.
+- **No sessions.** The app no longer enables Sinatra sessions, and the `ActionDispatch::Request::Session#each` monkeypatch is gone.
 
 ### Added
 
-- `rails generate autochthon:install` writes a versioned migration for the `translations` table, an initializer that sets the ActiveRecord backend and mount point, and the route mounting `Autochthon::Web`.
+- `bin/rails generate autochthon:install` writes a versioned migration for the `translations` table, an initializer that sets the ActiveRecord backend and mount point, and the route mounting `Autochthon::Web`.
+- A release workflow publishing to RubyGems.org with trusted publishing when a `vX.Y.Z` tag is pushed.
 
 ### Changed
 
-- The ActiveRecord backend requires `i18n-active_record` 1.4.x. It remains optional: add it to your app's Gemfile.
+- The ActiveRecord backend requires `i18n-active_record` 1.4.x; the Redis backend is tested with `redis-i18n` 0.8 on `redis` 6.1. Both stay optional: add them to your app's Gemfile.
+- `autochthon:import` copies every non-Proc value, including the non-String ones the UI hides, so apps whose only I18n backend is the database or Redis keep Rails' date and number data. It enumerates them with `Backend#leaves`.
 
-### Security (breaking)
+### Fixed
 
-- Access is denied by default outside development and test. Configure `Autochthon.authorize = ->(request) { ... }` (truthy grants access) for every other environment; without it every request gets 403 and a warning is logged at boot.
-- Write requests must be same-origin (`Sec-Fetch-Site: same-origin` or a matching `Origin`) and `application/json`; others get 403 (cross-origin) or 415 (wrong content type).
-- `Autochthon::Backend::Simple.new` raises `Autochthon::ConfigurationError` in production. Use the ActiveRecord or Redis backend, or pass `allow_in_production: true`.
-- The app no longer enables Sinatra sessions, and the `ActionDispatch::Request::Session#each` monkeypatch is gone.
-
-### Removed
-
-- The `autochthon:create` rake task. Its unversioned migration failed on Rails 5+; run `bin/rails generate autochthon:install` and `bin/rails db:migrate` instead.
-- The legacy in-page editor (right-click to fill missing translations, loaded with `//= require 'autochthon/application'`). It depended on Sprockets and jQuery, so it cannot work on a default Rails 8 app. Remove that `require` line from your JavaScript manifest when upgrading. In-context editing returns in 1.1.
+- The Redis backend lists stored values as they are, instead of crashing on nil or false values.
+- The ActiveRecord backend lists booleans as booleans rather than their marker characters, and skips Proc rows instead of listing their source code.

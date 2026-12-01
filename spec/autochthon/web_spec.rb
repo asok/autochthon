@@ -41,6 +41,36 @@ RSpec.describe Autochthon::Web,
 
       expect(Autochthon.backend.translate(:en, 'foo.baz')).to eq('bar')
     end
+
+    [['a'], {'a' => 'b'}, 3, true, nil].each do |value|
+      it "rejects a #{value.inspect} value with 422, storing nothing" do
+        post_json "/translations", {locale: 'en', key: 'foo', value: value}
+
+        expect(last_response.status).to eq(422)
+        expect(JSON.parse(last_response.body)).to include('error' => a_string_including('value'))
+        expect(Autochthon.backend.translate(:en, 'foo', default: nil)).to be_nil
+      end
+    end
+
+    [{key: nil}, {key: 3}, {key: ''}, {locale: nil}, {locale: ['en']}, {locale: ''}].each do |field|
+      it "rejects a payload with #{field.inspect} with 422" do
+        post_json "/translations", {locale: 'en', key: 'foo', value: 'bar'}.merge(field)
+
+        expect(last_response.status).to eq(422)
+      end
+    end
+
+    it "rejects a payload that is not a JSON object with 422" do
+      post "/translations", '["en", "foo", "bar"]', RSpecMixin::WRITE_HEADERS
+
+      expect(last_response.status).to eq(422)
+    end
+
+    it "rejects malformed JSON with 400" do
+      post "/translations", '{"locale":', RSpecMixin::WRITE_HEADERS
+
+      expect(last_response.status).to eq(400)
+    end
   end
 
   describe "authorization" do

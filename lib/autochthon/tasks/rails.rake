@@ -12,12 +12,13 @@ namespace :autochthon do
     locales = backend.available_locales if locales.empty?
 
     fn = -> do
-      backend.all(locales).each do |t|
+      backend.leaves(locales).each do |t|
         Autochthon.backend.store_translations(t[:locale], {t[:key] => t[:value]}, escape: false)
       end
     end
 
-    if Autochthon.backend.is_a?(Autochthon::Backend::ActiveRecord)
+    # Backend::ActiveRecord is only defined when i18n-active_record is installed.
+    if defined?(Autochthon::Backend::ActiveRecord) && Autochthon.backend.is_a?(Autochthon::Backend::ActiveRecord)
       ActiveRecord::Base.transaction { fn.call }
     else
       fn.call
