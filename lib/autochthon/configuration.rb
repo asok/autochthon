@@ -68,14 +68,11 @@ module Autochthon
       @edit_mode_in_development.nil? ? true : @edit_mode_in_development
     end
 
-    # The secret that signs the edit-mode cookie. Under Rails it defaults to a
-    # key derived from the app's secret_key_base; elsewhere it must be set.
-    # With no secret the toggle is refused and no cookie enables edit mode.
-    attr_writer :edit_mode_secret
-
-    def edit_mode_secret
-      @edit_mode_secret || rails_edit_mode_secret
-    end
+    # The secret that signs the edit-mode cookie. Under Rails the engine
+    # defaults it to a key derived from the app's secret_key_base; elsewhere
+    # it must be set. With no secret the toggle is refused and no cookie
+    # enables edit mode.
+    attr_accessor :edit_mode_secret
 
     def warn_if_unprotected
       return if authorize || Environment.permissive?
@@ -88,17 +85,6 @@ module Autochthon
       else
         Kernel.warn(message)
       end
-    end
-
-    private
-
-    def rails_edit_mode_secret
-      return unless defined?(::Rails) && ::Rails.respond_to?(:application) && ::Rails.application
-
-      ::Rails.application.key_generator.generate_key('autochthon edit mode', 64)
-    rescue ArgumentError
-      # No secret_key_base: fail closed.
-      nil
     end
   end
 

@@ -59,6 +59,7 @@ RSpec.describe 'Toggling edit mode from the admin page', type: :feature, js: tru
     FileUtils.rm_rf(@root) if @root
   end
 
+  # Capybara resets every session, cookies included, after each example.
   around do |example|
     app_host, run_server = Capybara.app_host, Capybara.run_server
     Capybara.app_host, Capybara.run_server = @url, false
@@ -107,8 +108,6 @@ RSpec.describe 'Toggling edit mode from the admin page', type: :feature, js: tru
     visit '/autochthon/'
     expect(page).to have_css('[data-autochthon="edit-mode"]', text: 'Edit mode is on')
     expect(page).to have_button('Turn off')
-
-    toggle('Turn off', to: 'off')
   end
 
   it 'never enables edit mode for a request the authorize hook refuses, even with the cookie' do
@@ -116,7 +115,5 @@ RSpec.describe 'Toggling edit mode from the admin page', type: :feature, js: tru
 
     visit '/?visitor'
     expect_edit_mode(false)
-
-    toggle('Turn off', to: 'off')
   end
 end

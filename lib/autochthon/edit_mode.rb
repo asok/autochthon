@@ -21,7 +21,7 @@ module Autochthon
     def self.enabled_for?(request)
       return false if Autochthon.mount_point.nil?
 
-      enabled = toggled(request)
+      enabled = cookie_state(request)
       enabled = Environment.development? && Autochthon.edit_mode_in_development if enabled.nil?
       enabled && Autochthon.authorized?(request)
     end
@@ -40,12 +40,12 @@ module Autochthon
 
     # Whether a secret is configured to sign the cookie, so the toggle works.
     def self.toggleable?
-      !sign(STATES[true]).nil?
+      !secret.nil?
     end
 
     # Whether the request's cookie turns edit mode on (true) or off (false);
     # nil when it has none, or one that is unsigned or tampered with.
-    def self.toggled(request)
+    def self.cookie_state(request)
       state, signature = request.cookies[COOKIE].to_s.split('.', 2)
       expected = sign(state) if STATES.value?(state)
       return unless expected && signature && Rack::Utils.secure_compare(expected, signature)
@@ -54,12 +54,15 @@ module Autochthon
     end
 
     def self.sign(state)
-      secret = Autochthon.edit_mode_secret
-      return if secret.nil? || secret.empty?
-
-      OpenSSL::HMAC.hexdigest('SHA256', secret, "#{COOKIE}=#{state}")
+      OpenSSL::HMAC.hexdigest('SHA256', secret, "#{COOKIE}=#{state}") if secret
     end
-    private_class_method :toggled, :sign
+
+    # The configured secret; nil when unset or blank.
+    def self.secret
+      secret = Autochthon.edit_mode_secret
+      secret unless secret.nil? || secret.empty?
+    end
+    private_class_method :cookie_state, :sign, :secret
 
     # Whether the current request is being rendered in edit mode (the
     # middleware is annotating its translations).

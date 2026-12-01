@@ -282,8 +282,8 @@ RSpec.describe Autochthon::Web,
     # Any environment: set after the backend is built (Simple refuses production).
     before { ENV['RACK_ENV'] = 'production' }
 
-    def toggle(enabled, env = {})
-      post "/edit_mode", {enabled: enabled}.to_json, RSpecMixin::WRITE_HEADERS.merge(env)
+    def toggle(enabled)
+      post_json "/edit_mode", {enabled: enabled}
     end
 
     def edit_mode_cookie
@@ -349,7 +349,7 @@ RSpec.describe Autochthon::Web,
     end
 
     it "is forbidden from another origin" do
-      toggle(true, "HTTP_ORIGIN" => "http://evil.example")
+      post "/edit_mode", {enabled: true}.to_json, RSpecMixin::JSON_HEADERS.merge("HTTP_ORIGIN" => "http://evil.example")
 
       expect(last_response.status).to eq(403)
       expect(edit_mode_cookie).to be_empty

@@ -71,6 +71,16 @@ module Autochthon
       [locale, key, value]
     end
 
+    # The payload must be {"enabled": true|false}.
+    def edit_mode_param
+      halt_with_error 422, 'the request body must be a JSON object: {"enabled": true|false}' unless json.is_a?(Hash)
+
+      enabled = json[:enabled]
+      halt_with_error 422, "enabled must be true or false" unless [true, false].include?(enabled)
+
+      enabled
+    end
+
     def present_string?(object)
       object.is_a?(String) && !object.empty?
     end
@@ -120,7 +130,7 @@ module Autochthon
         (@locale.empty? || translation[:locale] == @locale) && matches?(translation, @query)
       end
       @edit_mode = EditMode.enabled_for?(request)
-      @edit_mode_toggle = EditMode.toggleable?
+      @edit_mode_toggleable = EditMode.toggleable?
       erb :index
     end
 
@@ -152,10 +162,7 @@ module Autochthon
     post '/edit_mode' do
       content_type :json
 
-      halt_with_error 422, 'the request body must be a JSON object: {"enabled": true|false}' unless json.is_a?(Hash)
-      enabled = json[:enabled]
-      halt_with_error 422, "enabled must be true or false" unless [true, false].include?(enabled)
-
+      enabled = edit_mode_param
       cookie = EditMode.cookie(enabled, request)
       halt_with_error 503, "no secret signs the edit-mode cookie: set Autochthon.edit_mode_secret" unless cookie
 
