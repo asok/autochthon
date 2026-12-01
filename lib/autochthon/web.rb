@@ -88,8 +88,10 @@ module Autochthon
     end
 
     # The raw stored value of one key in one locale (placeholders such as
-    # %{name} uninterpolated), for the in-context editing dialog.
+    # %{name} uninterpolated), for the in-context editing dialog. Only its
+    # same-origin fetch may read it, like the write endpoints.
     get '/translations/lookup' do
+      halt 403 unless same_origin?
       content_type :json
 
       locale, key = params.values_at('locale', 'key')

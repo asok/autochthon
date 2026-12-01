@@ -2,15 +2,12 @@
 
 require 'spec_helper'
 
-RSpec.describe Autochthon::Annotator, with_backend: Autochthon::Backend::Simple do
+RSpec.describe Autochthon::Annotator, with_backend: Autochthon::Backend::Simple, i18n_backend: :autochthon do
   before do
-    @i18n_backend, I18n.backend = I18n.backend, Autochthon.backend
     I18n.backend.store_translations(:en, greeting: 'Hello, %{name}!', shop: {title: 'Shop'},
                                          day_names: %w[Sunday Monday])
     I18n.backend.store_translations(:pl, greeting: 'Cześć, %{name}!')
   end
-
-  after { I18n.backend = @i18n_backend }
 
   # Worked example of the encoding: OPEN, the id in binary (U+200B = 0,
   # U+200C = 1), SEPARATOR, the text, CLOSE.
@@ -42,6 +39,18 @@ RSpec.describe Autochthon::Annotator, with_backend: Autochthon::Backend::Simple 
       first = translate('shop.title')
       expect(translate(:'shop.title')).to eq(first)
       expect(annotator.table.size).to eq(1)
+    end
+
+    it 'does not record the requested key for a value that came from a default' do
+      expect(translate('missing', default: 'Fallback')).to eq('Fallback')
+      expect(annotator.table).to be_empty
+    end
+
+    # I18n resolves a Symbol default with its own I18n.t call, so the text is
+    # annotated with the key it came from.
+    it 'records the key a Symbol default resolved to' do
+      expect(translate('missing', default: :'shop.title')).to eq(described_class.wrap(1, 'Shop'))
+      expect(annotator.table).to eq('1' => {key: 'shop.title', locale: 'en'})
     end
 
     it 'leaves non-String results alone' do

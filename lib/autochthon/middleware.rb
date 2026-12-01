@@ -26,17 +26,23 @@ module Autochthon
       return @app.call(env) unless EditMode.enabled_for?(request)
 
       annotator = Annotator.new
-      # The body is read inside the block: it may render (and translate) lazily.
-      status, headers, html = Annotator.annotating(annotator) do
+      html = nil
+      status, headers, body = Annotator.annotating(annotator) do
         status, headers, body = @app.call(env)
         next [status, headers, body] unless injectable?(headers)
 
-        [status, headers, read(body)]
+        # Read inside the block: the body may render (and translate) lazily.
+        html = read(body)
+        [status, headers, [html]]
       end
-      return [status, headers, html] unless html.is_a?(String)
-      return [status, headers, [html]] if annotator.table.empty?
 
-      inject(status, headers, html, annotator.table, mount_path(request))
+      # A page that translated nothing has nothing to edit: left unchanged.
+      table = annotator.table
+      return [status, headers, body] if html.nil? || table.empty?
+
+      inject(html, table, mount_path(request))
+      headers['content-length'] = html.bytesize.to_s if headers.key?('content-length')
+      [status, headers, body]
     end
 
     private
@@ -53,13 +59,10 @@ module Autochthon
       body.close if body.respond_to?(:close)
     end
 
-    def inject(status, headers, html, table, mount_path)
+    # Inserts the snippet before the last </body>, if the page has one.
+    def inject(html, table, mount_path)
       index = html.rindex(BODY_END)
-      return [status, headers, [html]] unless index
-
-      html.insert(index, snippet(table, mount_path))
-      headers['content-length'] = html.bytesize.to_s if headers.key?('content-length')
-      [status, headers, [html]]
+      html.insert(index, snippet(table, mount_path)) if index
     end
 
     def mount_path(request)

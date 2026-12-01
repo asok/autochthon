@@ -63,8 +63,15 @@ module Autochthon
         annotator = Autochthon::Annotator.current
         return result unless annotator && result.is_a?(String) && (key.is_a?(String) || key.is_a?(Symbol))
 
-        full_key = normalize_keys(nil, key, options[:scope], options[:separator]).join(default_separator)
-        annotator.annotate(result, key: full_key, locale: (options[:locale] || locale).to_s)
+        locale = options[:locale] || self.locale
+        lookup = options.slice(:scope, :separator)
+        # A result that came from a default: is not the key's value, so saving
+        # it under the key would be wrong; leave it unannotated.
+        return result unless exists?(key, locale, **lookup)
+
+        # Recorded in the default separator's form, the one the API takes.
+        full_key = normalize_keys(nil, key, lookup[:scope], lookup[:separator]).join(default_separator)
+        annotator.annotate(result, key: full_key, locale: locale.to_s)
       end
 
       # I18n aliases t to the original translate, so alias it again here.

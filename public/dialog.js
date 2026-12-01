@@ -75,7 +75,9 @@
           textarea.disabled = saveButton.disabled = false;
           textarea.focus();
         });
-      }, function () { showError("Could not load the translation."); });
+      }, function () {
+        if (request === current) showError("Could not load the translation.");
+      });
   }
 
   function save() {

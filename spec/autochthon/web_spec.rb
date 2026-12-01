@@ -37,7 +37,7 @@ RSpec.describe Autochthon::Web,
     end
 
     def lookup(params)
-      get_json "/translations/lookup", params
+      fetch_json "/translations/lookup", params
       JSON.parse(last_response.body)
     end
 
@@ -63,16 +63,33 @@ RSpec.describe Autochthon::Web,
 
     [{key: ''}, {locale: ''}, {key: nil}, {locale: nil}].each do |params|
       it "rejects #{params.inspect} with 422" do
-        get_json "/translations/lookup", {locale: 'en', key: 'greeting'}.merge(params).compact
+        fetch_json "/translations/lookup", {locale: 'en', key: 'greeting'}.merge(params).compact
 
         expect(last_response.status).to eq(422)
       end
     end
 
+    {'cross-site' => {"HTTP_SEC_FETCH_SITE" => "cross-site"},
+     'no proof of origin' => {},
+     'another Origin' => {"HTTP_ORIGIN" => "http://evil.example"}}.each do |name, headers|
+      it "refuses a request with #{name} with 403, like the write endpoints" do
+        get "/translations/lookup", {locale: 'en', key: 'greeting'}, RSpecMixin::JSON_HEADERS.merge(headers)
+
+        expect(last_response.status).to eq(403)
+      end
+    end
+
+    it 'accepts a request whose Origin matches' do
+      get "/translations/lookup", {locale: 'en', key: 'greeting'},
+          RSpecMixin::JSON_HEADERS.merge("HTTP_ORIGIN" => "http://example.org")
+
+      expect(last_response).to be_ok
+    end
+
     it 'goes through the authorize hook' do
       Autochthon.authorize = ->(_request) { false }
 
-      get_json "/translations/lookup", locale: 'en', key: 'greeting'
+      fetch_json "/translations/lookup", locale: 'en', key: 'greeting'
 
       expect(last_response.status).to eq(403)
     ensure

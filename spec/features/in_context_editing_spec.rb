@@ -54,7 +54,8 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
   end
 
   def markers
-    /[\u200B\u200C\u2062\u2063\u2064]/
+    a = Autochthon::Annotator
+    Regexp.union(a::OPEN, a::SEPARATOR, a::CLOSE, *a::DIGITS)
   end
 
   before(:all) do

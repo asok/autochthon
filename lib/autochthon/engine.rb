@@ -10,6 +10,9 @@ module Autochthon
 
     # In-context editing; the middleware decides per request (EditMode)
     # whether to annotate the page, so it is installed in every environment.
+    # Added from an initializer, after the middleware the app and other gems
+    # (e.g. Devise's Warden::Manager) add when loaded, so it runs inside them
+    # and the authorize hook can see what they put in the env.
     initializer 'autochthon.middleware' do |app|
       app.middleware.use Autochthon::Middleware
     end

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Autochthon::Middleware, with_backend: Autochthon::Backend::Simple do
+RSpec.describe Autochthon::Middleware, with_backend: Autochthon::Backend::Simple, i18n_backend: :autochthon do
   def page(body)
     "<!doctype html><html><head><title>Shop</title></head><body>#{body}</body></html>"
   end
@@ -22,13 +22,11 @@ RSpec.describe Autochthon::Middleware, with_backend: Autochthon::Backend::Simple
   end
 
   before do
-    @i18n_backend, I18n.backend = I18n.backend, Autochthon.backend
     @mount_point, Autochthon.mount_point = Autochthon.mount_point, '/autochthon'
     I18n.backend.store_translations(:en, shop: {title: 'Shop'}, greeting: 'Hello, %{name}!')
   end
 
   after do
-    I18n.backend = @i18n_backend
     Autochthon.mount_point = @mount_point
     Autochthon.authorize = nil
   end

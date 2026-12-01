@@ -183,7 +183,7 @@ The app does not use a session.
 
 Only String translations are listed and editable. Arrays, Symbols, numbers, booleans, nil and Procs (such as `date.day_names` or `number.format.precision`) are not listed, on every backend.
 
-`GET /translations/lookup?locale=en&key=shop.title` answers the raw stored value of one key as `{"key", "locale", "value"}` JSON, or 404 when the backend has no String value for it.
+`GET /translations/lookup?locale=en&key=shop.title` answers the raw stored value of one key as `{"key", "locale", "value"}` JSON, or 404 when the backend has no String value for it. Like the writes, it must be same-origin (else 403).
 
 `POST /translations` requires a non-empty String `locale` and `key` and a String `value` (else 422; malformed JSON gets 400). It does not guard against a direct request that overwrites a non-String translation or a whole namespace with a String; the admin UI only offers String translations.
 
