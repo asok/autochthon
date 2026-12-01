@@ -37,8 +37,12 @@ RSpec.describe 'autochthon gem contents' do
     expect(files).to include('views/index.erb', 'public/bundle.js')
   end
 
+  it 'ships the in-context editor scripts' do
+    expect(files).to include('public/editor.js', 'public/dialog.js')
+  end
+
   it 'ships only what the gem needs at runtime' do
-    expect(files).to all(match(%r{\A(lib/|views/|public/bundle\.js\z|LICENSE\.txt\z|README\.md\z|CHANGELOG\.md\z)}))
+    expect(files).to all(match(%r{\A(lib/|views/|public/(bundle|editor|dialog)\.js\z|LICENSE\.txt\z|README\.md\z|CHANGELOG\.md\z)}))
   end
 
   it 'links the source and the changelog on RubyGems.org' do

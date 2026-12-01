@@ -44,6 +44,22 @@ RSpec.shared_examples_for :translations_endpoint do
     expect(translations).to include({'key' => 'greeting.hello', 'value' => 'Hallo', 'locale' => 'de'})
   end
 
+  it 'looks up the raw stored value of a key, placeholders uninterpolated' do
+    Autochthon.backend.store_translations(:en, {greeting: {named: 'Hello, %{name}!'}})
+
+    get_json "/translations/lookup", locale: 'en', key: 'greeting.named'
+
+    expect(JSON.parse(last_response.body))
+      .to eq('key' => 'greeting.named', 'locale' => 'en', 'value' => 'Hello, %{name}!')
+  end
+
+  it 'looks up the value a POST just stored' do
+    post_json "/translations", {locale: 'pl', key: 'greeting.hello', value: 'Witaj'}
+    get_json "/translations/lookup", locale: 'pl', key: 'greeting.hello'
+
+    expect(JSON.parse(last_response.body)).to include('value' => 'Witaj')
+  end
+
   context 'with non-String translations stored' do
     def stored(key)
       Autochthon.backend.translate(:en, key)

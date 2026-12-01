@@ -87,6 +87,21 @@ module Autochthon
       Autochthon.backend.all.to_json
     end
 
+    # The raw stored value of one key in one locale (placeholders such as
+    # %{name} uninterpolated), for the in-context editing dialog.
+    get '/translations/lookup' do
+      content_type :json
+
+      locale, key = params.values_at('locale', 'key')
+      halt_with_error 422, "locale must be a non-empty String" unless present_string?(locale)
+      halt_with_error 422, "key must be a non-empty String" unless present_string?(key)
+
+      value = Autochthon.backend.translate(locale, key, default: nil)
+      halt_with_error 404, "no String translation of #{key} in #{locale}" unless value.is_a?(String)
+
+      {key: key, locale: locale, value: value}.to_json
+    end
+
     post '/translations' do
       content_type :json
 
