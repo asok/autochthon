@@ -73,6 +73,21 @@ require 'spec_helper'
       expect(Autochthon.backend.translate(:pl, 'baz.b')).to eq('Bar po polsku')
     end
 
+    it 'saves and reloads the page, keeping the search and filter' do
+      visit '/?q=baz.&locale=pl'
+      row('baz.b', 'pl').click_button('Edit')
+
+      within(:css, 'dialog[open]') do
+        expect(find(:css, 'textarea:enabled').value).to eq('Bar po polsku')
+        find(:css, 'textarea').set('Bar')
+        click_button 'Save & reload'
+      end
+
+      expect(page).to have_no_css('dialog[open]')
+      expect(listed).to eq([['baz.b', 'pl', 'Bar']])
+      expect(page).to have_current_path('/?q=baz.&locale=pl')
+    end
+
     it "lists a value's interpolation variables in the dialog" do
       row('baz.c', 'en').click_button('Edit')
 

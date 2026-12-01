@@ -75,6 +75,10 @@ RSpec.describe Autochthon::Web,
       expect(rows(admin_page(q: '  ')).size).to eq(5)
     end
 
+    it 'ignores a search or locale that is not a plain value' do
+      expect(rows(admin_page('q' => ['x'], 'locale' => {'a' => 'pl'})).size).to eq(5)
+    end
+
     it 'filters by locale with ?locale=' do
       expect(rows(admin_page(locale: 'pl'))).to eq([['greeting', 'pl', 'Cześć'], ['shop.title', 'pl', 'Sklep']])
     end
@@ -96,6 +100,10 @@ RSpec.describe Autochthon::Web,
 
       expect(rows(page)).to be_empty
       expect(page).to have_css('p', text: 'No translations match.')
+    end
+
+    it 'keeps showing a requested locale that has no translations as the active filter' do
+      expect(admin_page(locale: 'de')).to have_select('locale', selected: 'de')
     end
 
     it 'loads its stylesheet and scripts, the shared dialog among them, from the mount point' do

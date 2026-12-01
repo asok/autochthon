@@ -74,6 +74,27 @@ module Autochthon
       object.is_a?(String) && !object.empty?
     end
 
+    # A query parameter as a String; a missing or structured one (?q[]=x) is "".
+    def string_param(name)
+      value = params[name]
+      value.is_a?(String) ? value : ''
+    end
+
+    # The backend's String translations with String keys and locales, sorted
+    # by key then locale, as the admin page lists them.
+    def listed_translations
+      Autochthon.backend.all
+        .map { |translation| translation.merge(key: translation[:key].to_s, locale: translation[:locale].to_s) }
+        .sort_by { |translation| translation.values_at(:key, :locale) }
+    end
+
+    def matches?(translation, query)
+      return true if query.empty?
+
+      query = query.downcase
+      translation[:key].downcase.include?(query) || translation[:value].downcase.include?(query)
+    end
+
     def expand_translation(key, value)
       *keys, tail = key.split(I18n::Backend::Flatten::FLATTEN_SEPARATOR)
 
@@ -86,24 +107,18 @@ module Autochthon
     # locale (?locale=) and by a search (?q=, matched case-insensitively
     # against key and value). Filtering is server-side, through the URL.
     get '/' do
-      @query = params['q'].to_s.strip
-      @locale = params['locale'].to_s
-      translations = Autochthon.backend.all
+      @query = string_param('q').strip
+      @locale = string_param('locale')
+      translations = listed_translations
 
       @total = translations.size
-      @locales = translations.map { |translation| translation[:locale].to_s }.uniq.sort
-      @translations = translations
-        .select { |translation| @locale.empty? || translation[:locale].to_s == @locale }
-        .select { |translation| matches?(translation, @query) }
-        .sort_by { |translation| [translation[:key].to_s, translation[:locale].to_s] }
+      # The listed locales, plus a requested one with nothing listed, so the
+      # filter still shows what the table is narrowed to.
+      @locales = (translations.map { |translation| translation[:locale] } + [@locale]).reject(&:empty?).uniq.sort
+      @translations = translations.select do |translation|
+        (@locale.empty? || translation[:locale] == @locale) && matches?(translation, @query)
+      end
       erb :index
-    end
-
-    def matches?(translation, query)
-      return true if query.empty?
-
-      query = query.downcase
-      translation[:key].to_s.downcase.include?(query) || translation[:value].downcase.include?(query)
     end
 
     get '/translations' do
