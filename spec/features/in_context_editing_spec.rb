@@ -40,6 +40,9 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
           brand: "Acme"
           notice: "Free shipping"
           promo: "Sale today"
+          lines_html: "First<br>Second"
+          badge_html: "<b>New</b>"
+          price: "%<amount>.2f each"
       YAML
       'app/controllers/application_controller.rb' => <<~RUBY,
         class ApplicationController < ActionController::Base
@@ -81,6 +84,9 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
         <select id="shops"><option><%= t("brand") %></option></select>
         <p id="notice"><%= t("notice", name: "Ada") %></p>
         <p id="promo"><%= t("promo") %></p>
+        <p id="lines"><%= t("lines_html") %></p>
+        <p id="badge"><%= t("badge_html") %></p>
+        <p id="price"><%= t("price", amount: 2) %></p>
       ERB
       'config.ru' => <<~RUBY
         require_relative "config/environment"
@@ -352,6 +358,27 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
       expect(page).to have_css('#promo[data-autochthon-key]', text: '<b>Sale</b> today')
       expect(page).to have_no_css('#promo b')
     end
+
+    it 'marks stale a value rendered with HTML before, rather than leave its markup behind' do
+      visit '/brand'
+      expect(page).to have_css('#lines[data-autochthon-key]')
+
+      save('#lines', key: 'lines_html', from: 'First<br>Second', to: 'One line')
+
+      expect(text_of('#lines')).to eq('FirstSecond')
+      expect(page).to have_css('#lines br')
+      expect(page).to have_css('#lines[data-autochthon-stale]')
+    end
+
+    it 'marks stale a value whose text sat in an element of its own' do
+      visit '/brand'
+      expect(page).to have_css('#badge b[data-autochthon-key]')
+
+      save('#badge b', key: 'badge_html', from: '<b>New</b>', to: 'Fresh')
+
+      expect(text_of('#badge')).to eq('New')
+      expect(page).to have_css('#badge b[data-autochthon-stale]')
+    end
   end
 
   it "lists the value's interpolation variables in the dialog" do
@@ -368,6 +395,16 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
     within(:css, 'dialog[open]') do
       expect(find(:css, 'textarea').value).to eq('Shop')
       expect(page).to have_no_css('[data-autochthon="variables"]')
+    end
+  end
+
+  it 'lists formatted interpolation variables with their format' do
+    visit '/brand'
+    find(:css, '#price').click
+
+    within(:css, 'dialog[open]') do
+      expect(find(:css, 'textarea').value).to eq('%<amount>.2f each')
+      expect(page).to have_css('[data-autochthon="variables"] code', exact_text: '%<amount>.2f')
     end
   end
 end

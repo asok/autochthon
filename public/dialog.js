@@ -14,8 +14,9 @@
 
   var dialog, keyField, localeField, textarea, variables, error, adminLink, saveButton, reloadButton, current;
 
-  // I18n's placeholders: %{name} and the formatted %<name>s style.
-  var VARIABLE = /%\{([^}]*)\}|%<([^>]*)>/g;
+  // I18n's placeholders: %{name} and the formatted %<name>.2f style, with
+  // its format (editor.js also treats these as interpolations).
+  var VARIABLE = /%\{[^}]*\}|%<[^>]*>[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z]?/g;
 
   function element(tag, attributes, text) {
     var node = document.createElement(tag);
@@ -49,7 +50,7 @@
     saveButton = element("button", {type: "button"}, "Save");
     reloadButton = element("button", {type: "button"}, "Save & reload");
     cancelButton.addEventListener("click", function () { dialog.close(); });
-    saveButton.addEventListener("click", function () { save(saved); });
+    saveButton.addEventListener("click", function () { save(closeAndNotify); });
     reloadButton.addEventListener("click", function () { save(function () { window.location.reload(); }); });
 
     var actions = element("p");
@@ -70,9 +71,8 @@
   // keep them.
   function showVariables(value) {
     var found = [];
-    value.replace(VARIABLE, function (match) {
+    (value.match(VARIABLE) || []).forEach(function (match) {
       if (found.indexOf(match) === -1) found.push(match);
-      return match;
     });
 
     var items = [];
@@ -116,8 +116,8 @@
       });
   }
 
-  // Stores the value, then calls done({key, locale, value}).
-  function save(done) {
+  // Stores the value, then calls afterSave({key, locale, value}).
+  function save(afterSave) {
     var request = current;
     var translation = {key: current.key, locale: current.locale, value: textarea.value};
     setBusy(true);
@@ -129,7 +129,7 @@
       body: JSON.stringify(translation)
     }).then(function (response) {
       if (request !== current) return;
-      if (response.ok) return done(translation);
+      if (response.ok) return afterSave(translation);
       setBusy(false);
       return errorMessage(response).then(showError);
     }, function () {
@@ -139,7 +139,7 @@
     });
   }
 
-  function saved(translation) {
+  function closeAndNotify(translation) {
     var onSave = current.onSave;
     dialog.close();
     onSave(translation);

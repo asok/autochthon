@@ -46,13 +46,14 @@
   var menu, staleNotice;
 
   // Where translations show, for updating them in place. A part is a run of
-  // text with the stack of occurrences ({id, n}, n unique per occurrence)
-  // open around it, innermost last. segments: [{node, open}], the text nodes
+  // text with the stack of occurrences ({id, serial}, serial unique per
+  // occurrence) open around it, innermost last. segments: [{node, open}], the text nodes
   // inside translations in document order; attributeParts: element =>
   // {name: [{text, open}]}.
   var segments = [];
   var attributeParts = new Map();
-  var occurrences = 0;
+  var lastSerial = 0;
+  var STALE_COLOR = "#c2410c";
 
   function textNodes(root) {
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -74,7 +75,9 @@
   // found(id) for each part with visible characters inside a translation
   // with the innermost one's id. `open` is the stack of open occurrences,
   // shared across the strings of one walk so a translation can span several
-  // of them. A translation with no text still gets an (empty) part.
+  // of them. Each occurrence starts with an empty part, its anchor, where
+  // its OPEN marker was, so an empty one is still found and one whose text
+  // sits in elements of its own (an _html value) is told apart.
   function decode(text, open, found) {
     var parts = [];
     var buffer = "";
@@ -94,17 +97,15 @@
         var separator = text.indexOf(SEPARATOR, i);
         if (separator === -1) { i += 1; continue; }
         flush();
-        occurrences += 1;
-        open.push({id: decodeId(text.slice(i + 1, separator)), n: occurrences, empty: true});
+        lastSerial += 1;
+        open.push({id: decodeId(text.slice(i + 1, separator)), serial: lastSerial});
+        parts.push({text: "", open: open.slice()});
         i = separator + 1;
       } else if (char === CLOSE) {
         flush();
-        var closed = open[open.length - 1];
-        if (closed && closed.empty) parts.push({text: "", open: open.slice()});
         open.pop();
         i += 1;
       } else {
-        open.forEach(function (occurrence) { occurrence.empty = false; });
         buffer += char;
         i += 1;
       }
@@ -205,7 +206,7 @@
   }
 
   // A value renders as itself only without I18n placeholders (%{name},
-  // %<name>s, or an escaped %%) and without anything HTML could parse.
+  // %<name>s, or an escaped %%; dialog.js lists them) and without anything HTML could parse.
   function plain(value) {
     return !/%[{<%]/.test(value) && !/<[a-zA-Z\/!?]|&#?[a-zA-Z0-9]+;/.test(value);
   }
@@ -229,9 +230,9 @@
       }
       if (depth === -1) { last = null; return; }
 
-      var n = part.open[depth].n;
-      if (last && last.n === n) { last.end = index; return; }
-      last = {n: n, start: index, end: index, depth: depth};
+      var serial = part.open[depth].serial;
+      if (last && last.serial === serial) { last.end = index; return; }
+      last = {serial: serial, start: index, end: index, depth: depth};
       found.push(last);
     });
     return found;
@@ -250,13 +251,16 @@
     });
   }
 
-  // A text run can be rewritten only within one element: one spanning
-  // elements came from HTML (an _html value, an interpolated link).
-  function oneElement(list) {
+  // A text run can be rewritten only when it is nothing but text: its nodes
+  // follow each other as siblings from its anchor on. Any element on the
+  // way, or text in an element of its own, came from HTML (an _html value,
+  // an interpolated link) that a plain value would not render.
+  function textOnly(list) {
     return list.every(function (run) {
-      var parent = segments[run.start].node.parentNode;
-      for (var i = run.start; i <= run.end; i++) {
-        if (segments[i].node.parentNode !== parent) return false;
+      var node = segments[run.start].node;
+      for (var i = run.start + 1; i <= run.end; i++) {
+        node = node.nextSibling;
+        if (node !== segments[i].node) return false;
       }
       return true;
     });
@@ -274,9 +278,15 @@
       });
     });
 
-    if (!plain(translation.value) || !oneElement(textRuns)) {
-      return markStale(textRuns.map(function (run) { return segments[run.start].node.parentElement; })
-        .concat(attributeRuns.map(function (found) { return found.element; })));
+    if (!plain(translation.value) || !textOnly(textRuns)) {
+      var elements = attributeRuns.map(function (found) { return found.element; });
+      textRuns.forEach(function (run) {
+        segments.slice(run.start, run.end + 1).forEach(function (segment) {
+          var parent = segment.node.parentElement;
+          if (elements.indexOf(parent) === -1) elements.push(parent);
+        });
+      });
+      return markStale(elements);
     }
 
     rewrite(segments, textRuns, translation.value, function (kept, removed) {
@@ -290,13 +300,15 @@
     });
   }
 
-  // Outlines the elements (those in the page) and shows a notice: their
-  // content changed but cannot be shown without a reload.
+  // Outlines the elements in the page (an option's select, as options draw
+  // no outline) and shows a notice: their content changed but cannot be
+  // shown without a reload. Those in <head> only get the notice.
   function markStale(elements) {
     elements.forEach(function (element) {
       if (!element || !document.body.contains(element)) return;
+      element = element.closest("select") || element;
       element.setAttribute("data-autochthon-stale", "");
-      element.style.setProperty("outline", "2px dashed #c2410c");
+      element.style.setProperty("outline", "2px dashed " + STALE_COLOR);
       element.style.setProperty("outline-offset", "2px");
     });
     showStaleNotice();
@@ -307,7 +319,7 @@
     staleNotice = build("div", {"data-autochthon": "stale-notice", role: "status"});
     staleNotice.style.cssText = "position: fixed; z-index: 2147483646; right: 16px; bottom: 16px; padding: 8px 12px;" +
       " display: flex; gap: 8px; align-items: center; font: 13px/1.4 system-ui, sans-serif; color: #222;" +
-      " background: #fff7ed; border: 2px dashed #c2410c; border-radius: 4px;";
+      " background: #fff7ed; border: 2px dashed " + STALE_COLOR + "; border-radius: 4px;";
     var reload = build("button", {type: "button"}, "Reload");
     reload.addEventListener("click", function () { window.location.reload(); });
     staleNotice.append(build("span", {}, "Reload to see changes"), reload);
