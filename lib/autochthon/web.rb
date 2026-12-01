@@ -92,8 +92,11 @@ module Autochthon
 
       locale, key, value = translation_params
 
-      Autochthon.backend.store_translations(locale, expand_translation(key, value),
-                                            escape: false).to_json
+      Autochthon.backend.store_translations(
+        locale, 
+        expand_translation(key, value),
+        escape: false
+      ).to_json
     end
   end
 end

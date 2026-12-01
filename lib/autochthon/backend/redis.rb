@@ -12,10 +12,12 @@ begin
         # values (redis-i18n treats them as missing).
         def all_for_locale(locale)
           keys = store.keys("#{locale}.*")
-          return {} if keys.empty?
 
-          main_keys = keys.map { |key| key[(locale.size + 1)..] }
-          main_keys.zip(store.mget(*keys)).to_h
+          keys
+            .map { |key| key[(locale.size + 1)..] }
+            .zip(store.mget(*keys))
+            .to_h
+
         end
       end
     end
