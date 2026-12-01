@@ -5,6 +5,7 @@ require "autochthon/version"
 require "autochthon/configuration"
 require "autochthon/annotator"
 require "autochthon/edit_mode"
+require "autochthon/fragment_cache_bypass"
 require "autochthon/middleware"
 require "autochthon/web"
 require 'autochthon/engine'

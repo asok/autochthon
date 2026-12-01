@@ -38,6 +38,11 @@ module Autochthon
       Thread.current[STORAGE_KEY] = previous
     end
 
+    # Whether the full key matches one of Autochthon.unannotated_keys.
+    def self.unannotated?(full_key)
+      Autochthon.unannotated_keys.any? { |pattern| File.fnmatch?(pattern, full_key) }
+    end
+
     def initialize
       @ids = {}
     end
@@ -65,13 +70,21 @@ module Autochthon
 
         locale = options[:locale] || self.locale
         lookup = options.slice(:scope, :separator)
-        # A result that came from a default: is not the key's value, so saving
-        # it under the key would be wrong; leave it unannotated.
-        return result unless exists?(key, locale, **lookup)
-
         # Recorded in the default separator's form, the one the API takes.
         full_key = normalize_keys(nil, key, lookup[:scope], lookup[:separator]).join(default_separator)
+        return result if Autochthon::Annotator.unannotated?(full_key)
+        # Only text stored under the key as a String can be saved back to it.
+        # Not a result that came from a default:, nor one a stored proc,
+        # plural Hash or Symbol link produced; saving it would replace those.
+        return result unless exists?(key, locale, **lookup) && stored(key, locale, lookup).is_a?(String)
+
         annotator.annotate(result, key: full_key, locale: locale.to_s)
+      end
+
+      # The value stored under the key, unresolved, or a MissingTranslation.
+      # Asks the backend directly, so the lookup is not annotated itself.
+      def stored(key, locale, lookup)
+        catch(:exception) { backend.translate(locale, key, **lookup, resolve: false) }
       end
 
       # I18n aliases t to the original translate, so alias it again here.

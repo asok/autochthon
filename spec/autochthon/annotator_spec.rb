@@ -55,8 +55,70 @@ RSpec.describe Autochthon::Annotator, with_backend: Autochthon::Backend::Simple,
 
     it 'leaves non-String results alone' do
       expect(translate('day_names')).to eq(%w[Sunday Monday])
+      expect(translate('shop')).to eq(title: 'Shop')
       expect(translate('missing', default: nil)).to be_nil
       expect(annotator.table).to be_empty
+    end
+
+    # Saving the text the proc returned would replace the proc with a String.
+    it 'leaves the String a proc translation returns alone' do
+      I18n.backend.store_translations(:en, shout: ->(_key, **) { 'HEY' })
+
+      expect(translate('shout')).to eq('HEY')
+      expect(annotator.table).to be_empty
+    end
+
+    # Its stored value is a Hash of plural forms, not the String picked.
+    it 'leaves a pluralized result alone' do
+      I18n.backend.store_translations(:en, apples: {one: 'one apple', other: '%{count} apples'})
+
+      expect(translate('apples', count: 2)).to eq('2 apples')
+      expect(annotator.table).to be_empty
+    end
+
+    # A Symbol value links to another key, which carries the text.
+    it 'records a linked key once, under the key it links to' do
+      I18n.backend.store_translations(:en, heading: :'shop.title')
+
+      expect(translate('heading')).to eq(described_class.wrap(1, 'Shop'))
+      expect(annotator.table).to eq('1' => {key: 'shop.title', locale: 'en'})
+    end
+
+    context 'on keys used as formats' do
+      before do
+        I18n.backend.store_translations(:en, date: {formats: {short: '%b %d'}}, time: {am: 'am'},
+                                             number: {custom: {unit: 'B'}},
+                                             i18n: {plural: {note: 'one/other'}},
+                                             support: {array: {words_connector: ', '}})
+      end
+
+      it 'leaves date, time, number, i18n and support keys unannotated' do
+        expect(translate('date.formats.short')).to eq('%b %d')
+        expect(translate(:am, scope: :time)).to eq('am')
+        expect(translate('number.custom.unit')).to eq('B')
+        expect(translate('support.array.words_connector')).to eq(', ')
+        expect(translate('i18n.plural.note')).to eq('one/other')
+        expect(annotator.table).to be_empty
+      end
+
+      context 'with the skip list configured' do
+        after { Autochthon.unannotated_keys = nil }
+
+        it 'leaves keys matching added patterns unannotated' do
+          Autochthon.unannotated_keys += %w[shop.*]
+
+          expect(translate('shop.title')).to eq('Shop')
+          expect(translate('date.formats.short')).to eq('%b %d')
+          expect(annotator.table).to be_empty
+        end
+
+        it 'annotates keys the replaced list no longer matches' do
+          Autochthon.unannotated_keys = %w[greeting]
+
+          expect(translate('greeting', name: 'Ada')).to eq('Hello, Ada!')
+          expect(translate('date.formats.short')).to eq(described_class.wrap(1, '%b %d'))
+        end
+      end
     end
 
     it 'annotates I18n.translate as well as I18n.t' do

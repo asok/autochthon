@@ -17,6 +17,13 @@ module Autochthon
       app.middleware.use Autochthon::Middleware
     end
 
+    # Edit-mode requests bypass the fragment cache (FragmentCacheBypass).
+    initializer 'autochthon.fragment_cache_bypass' do
+      ActiveSupport.on_load(:action_controller) do
+        prepend Autochthon::FragmentCacheBypass
+      end
+    end
+
     # Runs after config/initializers, where Autochthon.authorize is set.
     config.after_initialize do
       Autochthon.warn_if_unprotected

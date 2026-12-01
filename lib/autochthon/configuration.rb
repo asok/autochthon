@@ -31,7 +31,20 @@ module Autochthon
   end
 
   module Methods
+    # Keys whose values code uses as formats rather than as text: I18n.l,
+    # number helpers and Array#to_sentence read them, so in-context editing
+    # leaves them unannotated.
+    DEFAULT_UNANNOTATED_KEYS = %w[date.* time.* number.* i18n.* support.*].freeze
+
     attr_accessor :backend, :mount_point
+
+    # Shell-style patterns (File.fnmatch?; * matches dots too) of full keys
+    # that in-context editing never annotates. Extend with +=, or replace.
+    attr_writer :unannotated_keys
+
+    def unannotated_keys
+      @unannotated_keys || DEFAULT_UNANNOTATED_KEYS
+    end
 
     # A callable receiving the request; a truthy result grants access.
     attr_accessor :authorize
