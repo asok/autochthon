@@ -115,6 +115,15 @@ mount Autochthon::Web => Autochthon.mount_point, as: "autochthon"
 
 The admin page is then at `/autochthon`.
 
+## Admin page
+
+The admin page lists every String translation as a table of key, locale and value, sorted by key. It is plain server-rendered HTML with a small stylesheet and script served from the mount point: no build step, no JavaScript toolchain, and no inline scripts or styles, so it works under a strict Content Security Policy.
+
+* **Search** matches the key or the value, ignoring case. **Locale** narrows the table to one locale. Both are query parameters (`/autochthon?q=welcome&locale=pl`), so a filtered view can be bookmarked or shared.
+* **Edit** on a row opens the same dialog as in-context editing, showing the raw stored value and its interpolation variables. **Save** stores the value through `POST /translations` and shows it in the row; **Save & reload** stores it and reloads the page, re-applying the search and filter.
+
+Every key, locale and value is HTML-escaped: the views render with Erubi with escaping on by default.
+
 ## In-context editing
 
 In development, you can edit translations right on the pages of your app: click a piece of translated text to open a dialog with its key, locale and raw stored value (placeholders such as `%{name}` included), edit it, and save. The dialog edits the current locale and lists the value's interpolation variables (`%{name}`, `%<name>s`) so you keep them; its "Other locales" link opens the admin page.
@@ -184,7 +193,7 @@ Autochthon.authorize = ->(request) { request.env["warden"]&.user&.admin? }
 
 Without a hook, requests are allowed in development and test and get `403 Forbidden` in every other environment. The environment is `Rails.env` when Rails is loaded, else `RACK_ENV` (development when unset). Outside development and test, a missing hook logs a warning at boot under Rails, or when the app is first built under plain Rack.
 
-The static `public/bundle.js`, `public/editor.js` and `public/dialog.js` are served without the hook; they hold no translation data.
+The static `public/admin.css`, `public/admin.js`, `public/editor.js` and `public/dialog.js` are served without the hook; they hold no translation data.
 
 ### Protect the mount with a route constraint
 
@@ -260,7 +269,7 @@ bundle exec rspec
 
 The specs need a running Redis server (database 15, or set `TEST_REDIS_DB`) and Chrome for the browser feature specs (Cuprite). `RAILS_VERSION=main` runs them against Rails `main`.
 
-`public/bundle.js` is a frozen build of the 2016 React UI in `web/`; its toolchain cannot be rebuilt, so treat the bundle as an opaque artifact. The admin UI is due to be rewritten in 1.1.
+The admin page (`views/index.erb`, `public/admin.css`, `public/admin.js`) and the in-context editor (`public/editor.js`, `public/dialog.js`) are plain files with no build step.
 
 ## Releasing
 

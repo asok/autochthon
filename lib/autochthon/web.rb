@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'erb'
+require 'erubi'
 require 'json'
 require 'sinatra/base'
 require_relative 'configuration'
@@ -9,6 +10,10 @@ module Autochthon
   class Web < Sinatra::Base
     set :root, File.expand_path(File.dirname(__FILE__) + "/../..")
     set :views, "#{root}/views"
+    # Views render with Erubi, where <%= escapes HTML; <%== is the explicit
+    # opt-out. Erubi is a dependency, so Tilt never falls back to plain ERB,
+    # which would ignore the option and output unescaped.
+    set :erb, engine_class: Erubi::Engine, escape: true
 
     # Under Rails the engine warns once at boot (after_initialize); plain Rack
     # has no boot hook, so warn when the app is built (first request).
@@ -77,8 +82,28 @@ module Autochthon
       end
     end
 
+    # The admin page: the String translations, optionally narrowed to one
+    # locale (?locale=) and by a search (?q=, matched case-insensitively
+    # against key and value). Filtering is server-side, through the URL.
     get '/' do
+      @query = params['q'].to_s.strip
+      @locale = params['locale'].to_s
+      translations = Autochthon.backend.all
+
+      @total = translations.size
+      @locales = translations.map { |translation| translation[:locale].to_s }.uniq.sort
+      @translations = translations
+        .select { |translation| @locale.empty? || translation[:locale].to_s == @locale }
+        .select { |translation| matches?(translation, @query) }
+        .sort_by { |translation| [translation[:key].to_s, translation[:locale].to_s] }
       erb :index
+    end
+
+    def matches?(translation, query)
+      return true if query.empty?
+
+      query = query.downcase
+      translation[:key].to_s.downcase.include?(query) || translation[:value].downcase.include?(query)
     end
 
     get '/translations' do

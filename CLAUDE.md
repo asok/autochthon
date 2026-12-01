@@ -23,6 +23,6 @@ Each ticket is a GitHub issue labelled `ready-for-agent` on `asok/autochthon` (o
 - Sinatra stays the core; the Rails engine is a thin wrapper. Keep core code Rack-generic even where only Rails is officially supported.
 - Backend gems (`i18n-active_record`, `redis-i18n`) stay optional: the gem requires them lazily and does not declare them as runtime dependencies.
 - The Simple backend is in-memory and per-process — a development/demo backend, guarded against production use.
-- `public/bundle.js` is a frozen 2016 React build whose toolchain cannot be rebuilt; treat it as an opaque artifact until the 1.1 admin UI rewrite deletes it.
+- The admin UI is server-rendered ERB (`views/`) with small vanilla CSS/JS in `public/`: no build step or npm toolchain, no inline scripts. Views render with Erubi `escape: true`, so `<%=` escapes; keep `<%==` for literals only.
 - Write endpoints are protected by the `authorize` hook plus same-origin JSON checks; every new endpoint goes through both.
 - In-context editing (1.1) annotates `I18n.t` String output with zero-width Unicode markers and writes edited values to the DOM with `textContent`.
