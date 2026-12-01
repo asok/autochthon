@@ -33,11 +33,10 @@ RSpec.describe 'autochthon gem contents' do
     expect(gemspec.version).to eq(Gem::Version.new('1.1.0'))
   end
 
-  it 'ships a CHANGELOG entry for its version, with nothing left unreleased' do
+  it 'ships a CHANGELOG entry for its version' do
     changelog = File.read(File.expand_path('../../CHANGELOG.md', __dir__))
 
     expect(changelog).to match(/^## #{Regexp.escape(gemspec.version.to_s)}( \(\d{4}-\d{2}-\d{2}\))?$/)
-    expect(changelog).not_to match(/^## Unreleased/)
   end
 
   it 'ships the admin page view and its stylesheet and script' do

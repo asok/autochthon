@@ -4,7 +4,7 @@ A Sinatra app, mountable in Rails, for managing I18n translations stored in YAML
 
 Look at this as [localeapp](https://www.localeapp.com/) hosted in your application. Editors change translations in two places:
 
-* the **admin page**, a searchable table of every translation, mounted at `/autochthon`;
+* the **admin page**, a searchable table of every translation, mounted by default at `/autochthon`;
 * **in-context editing**: in edit mode, click translated text right on the pages of your app to edit it.
 
 Video demonstration (of 0.1, before the 1.1 admin page and in-context editing):
@@ -131,13 +131,13 @@ Autochthon.authorize = ->(request) { request.env["warden"]&.user&.admin? }
 
 Without a hook, requests are allowed in development and test and get `403 Forbidden` in every other environment. The environment is `Rails.env` when Rails is loaded, else `RACK_ENV` (development when unset). Outside development and test, a missing hook logs a warning at boot under Rails, or when the app is first built under plain Rack.
 
-In-context editing calls the hook on every page request of your app (see [Turning edit mode on and off](#turning-edit-mode-on-and-off)), so it should be cheap and work on any request, not only on the mount point's.
+The hook also decides [edit mode](#turning-edit-mode-on-and-off), so it runs on every page request of your app that would otherwise be in edit mode (in development, every request): keep it cheap, and make it work on any request, not only on the mount point's.
 
 The static `public/admin.css`, `public/admin.js`, `public/editor.js` and `public/dialog.js` are served without the hook; they hold no translation data.
 
 ### Protect the mount with a route constraint
 
-As defence in depth, also restrict the mount in your router, so requests from anyone else never reach Autochthon. Keep the `authorize` hook as well: outside development and test, Autochthon answers 403 without it even behind a constraint.
+As defence in depth, also restrict the mount in your router, so requests from anyone else never reach Autochthon. Keep the `authorize` hook as well: outside development and test, Autochthon answers 403 without it even behind a constraint, and only the hook decides edit mode on your app's own pages, which no constraint around the mount covers.
 
 With [Devise](https://github.com/heartcombo/devise):
 
@@ -177,7 +177,7 @@ The app does not use a session.
 The admin page lists every String translation as a table of key, locale and value, sorted by key.
 
 * **Search** matches the key or the value, ignoring case. **Locale** narrows the table to one locale. Both are query parameters (`/autochthon?q=welcome&locale=pl`), so a filtered view can be bookmarked or shared.
-* **Edit** on a row opens the same dialog as [in-context editing](#editing-a-translation). **Save** shows the new value in the row; **Save & reload** reloads the page, keeping the search and filter.
+* **Edit** on a row opens the same dialog as [in-context editing](#editing-a-translation). **Save** stores the value through `POST /translations` and shows it in the row; **Save & reload** reloads the page, keeping the search and filter.
 * The header shows whether [edit mode](#turning-edit-mode-on-and-off) is on in your browser and turns it on or off.
 
 It is plain server-rendered HTML (ERB, rendered with Erubi with HTML escaping on, so every key, locale and value is escaped) with a small stylesheet and script served from the mount point: no build step, no JavaScript toolchain, and no inline scripts or styles, so it works under a strict Content Security Policy.
@@ -206,7 +206,7 @@ So in development every request the hook grants (every request, without a hook) 
 
 Each editor turns edit mode on or off for their own browser with the toggle in the [admin page](#admin-page) header ("Edit mode is on in this browser", **Turn off** / **Turn on**). It works in any environment, production included. An explicit **Turn off** wins over the development default: the toggle sets a cookie saying off rather than deleting it.
 
-The toggle (`POST /edit_mode` with `{"enabled": true|false}`, which goes through the `authorize` hook and the [same-origin JSON checks](#same-origin-json-writes) like every write) sets the `autochthon_edit_mode` cookie for the whole site (`path=/`), `HttpOnly`, `SameSite=Lax`, and `Secure` over https. It lasts until the browser session ends. Its value is signed with HMAC-SHA256, so an unsigned or tampered cookie is ignored. The cookie alone never grants anything: the hook runs on every page request of your app in edit mode, so a request it refuses never gets edit mode, even with the cookie. Your `authorize` hook therefore has to work on any request of the app, not only on the mount point's, and a route constraint around the mount does not protect edit mode. A query-parameter toggle was rejected, as it leaks through shared links.
+The toggle (`POST /edit_mode` with `{"enabled": true|false}`, which goes through the `authorize` hook and the [same-origin JSON checks](#same-origin-json-writes) like every write) sets the `autochthon_edit_mode` cookie for the whole site (`path=/`), `HttpOnly`, `SameSite=Lax`, and `Secure` over https. It lasts until the browser session ends. Its value is signed with HMAC-SHA256, so an unsigned or tampered cookie is ignored. The cookie alone never grants anything: the hook runs on every page request of your app in edit mode, so a request it refuses never gets edit mode, even with the cookie. A route constraint around the mount therefore does not protect edit mode; the hook does. A query-parameter toggle was rejected, as it leaks through shared links.
 
 The signing secret is `Autochthon.edit_mode_secret`. Under Rails it defaults to a key derived from the app's `secret_key_base` (`Rails.application.key_generator`), so there is nothing to configure; rotating `secret_key_base` turns every editor's toggle off. Without a secret, the toggle answers `503`, the admin page says so, and no cookie enables edit mode.
 

@@ -4,12 +4,6 @@
 
 In-context editing and a new admin page.
 
-### Upgrading from 1.0
-
-- **Edit mode is on in development.** The engine now installs `Autochthon::Middleware`, so in development every request the `authorize` hook grants renders in edit mode: `I18n.t` String output carries invisible zero-width markers and HTML pages load the editor. Code that compares strings against translations can behave differently in edit mode (see "Trade-offs" in the README). Set `Autochthon.edit_mode_in_development = false` to keep development pages unchanged until an editor turns edit mode on.
-- **`erubi` is a runtime dependency** (the admin views render with it, HTML-escaped by default).
-- **The React admin bundle is gone.** `public/bundle.js` and its JavaScript sources (`web/`) are removed; nothing in your app referenced them.
-
 ### Added
 
 - **In-context editing.** Click translated text on any page of a Rails app to edit it in a dialog showing its key, locale, raw stored value and interpolation variables. **Save** stores the value and shows it, as text, in every occurrence of the key on the page (text, attributes, `<option>`s, the page title) without a reload; a value with interpolation variables or HTML is stored and its elements are marked stale ("Reload to see changes") instead. **Save & reload** stores it and reloads. `Autochthon::Middleware` (installed by the engine) annotates `I18n.t` String output with zero-width markers in edit mode and injects a key table and the `editor.js`/`dialog.js` scripts into HTML pages; the editor strips the markers and writes values with `textContent`.
@@ -22,7 +16,8 @@ In-context editing and a new admin page.
 
 ### Changed
 
-- **Admin page rewritten as server-rendered HTML.** The admin page is now an ERB view with a small stylesheet and script served from the mount point, with no inline scripts or styles (strict-CSP friendly) and no build step. It lists the String translations, searches keys and values (`?q=`) and filters by locale (`?locale=`) on the server, and edits a row in the same dialog as in-context editing. Keys, locales and values are HTML-escaped.
+- **Edit mode is on in development.** The engine now installs `Autochthon::Middleware`, so in development every request the `authorize` hook grants renders in edit mode: `I18n.t` String output carries invisible zero-width markers and HTML pages load the editor. Code that compares strings against translations can behave differently in edit mode (see "Trade-offs" in the README). Set `Autochthon.edit_mode_in_development = false` to keep development pages unchanged until an editor turns edit mode on.
+- **Admin page rewritten as server-rendered HTML.** The admin page is now an ERB view with a small stylesheet and script served from the mount point, with no inline scripts or styles (strict-CSP friendly) and no build step. It lists the String translations, searches keys and values (`?q=`) and filters by locale (`?locale=`) on the server, and edits a row in the same dialog as in-context editing. Keys, locales and values are HTML-escaped by default (views render with Erubi, now a runtime dependency).
 
 ### Removed
 
