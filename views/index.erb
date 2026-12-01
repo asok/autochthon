@@ -11,7 +11,15 @@
   <body data-mount-point="<%= request.script_name %>">
     <header>
       <h1>Translations</h1>
-      <%# Page-wide controls, such as the edit-mode toggle, go here. %>
+      <div class="edit-mode">
+        <p data-autochthon="edit-mode">Edit mode is <strong><%= @edit_mode ? 'on' : 'off' %></strong> in this browser</p>
+        <% if @edit_mode_toggleable %>
+          <button type="button" data-autochthon-edit-mode="<%= !@edit_mode %>"><%= @edit_mode ? 'Turn off' : 'Turn on' %></button>
+        <% else %>
+          <p class="hint">Set <code>Autochthon.edit_mode_secret</code> to turn it on here.</p>
+        <% end %>
+        <p data-autochthon="edit-mode-error" role="alert" hidden></p>
+      </div>
     </header>
 
     <main>

@@ -126,18 +126,37 @@ Every key, locale and value is HTML-escaped: the views render with Erubi with es
 
 ## In-context editing
 
-In development, you can edit translations right on the pages of your app: click a piece of translated text to open a dialog with its key, locale and raw stored value (placeholders such as `%{name}` included), edit it, and save. The dialog edits the current locale and lists the value's interpolation variables (`%{name}`, `%<name>s`) so you keep them; its "Other locales" link opens the admin page.
+You can edit translations right on the pages of your app, in development by default and in any environment once turned on (see [Edit mode](#edit-mode)): click a piece of translated text to open a dialog with its key, locale and raw stored value (placeholders such as `%{name}` included), edit it, and save. The dialog edits the current locale and lists the value's interpolation variables (`%{name}`, `%<name>s`) so you keep them; its "Other locales" link opens the admin page.
 
 * **Save** stores the value and updates the page in place, without a reload: every occurrence of the key on the page (its text, attributes, `<option>`s, the page `<title>`) shows the new value, written as text. When the value has interpolation variables or HTML (anything like a tag or an entity), the page cannot show it correctly on its own, so the value is stored, the page is left as it was, and the affected elements get a dashed outline plus a "Reload to see changes" notice. The same happens when the key's current rendering involves HTML (an `_html` value), as a plain value would leave its markup behind. Text a view transforms after `I18n.t` (`upcase`, `truncate`) shows the stored value as is until a reload.
 * **Save & reload** stores the value and reloads the page.
 
-Under Rails the engine installs `Autochthon::Middleware`. Edit mode is on for a request when the app runs in development, `Autochthon.mount_point` is set, and the `authorize` hook grants the request. In edit mode:
+Under Rails the engine installs `Autochthon::Middleware`, which annotates the pages of requests in edit mode. In edit mode:
 
 * the String results of `I18n.t` are wrapped in invisible zero-width Unicode markers carrying a short per-request id,
 * HTML responses get, before `</body>`, a JSON block (`<script type="application/json" id="autochthon-keys">`) mapping each id to its key and locale, and the `dialog.js` and `editor.js` scripts from the mount point. They are external and same-origin, so they work under a strict Content Security Policy without nonces,
 * the editor script strips the markers from the page's text, attributes and `<title>`, and opens the dialog when translated text is clicked. Values are written to the page with `textContent`, never as HTML.
 
 Translations that are not clickable text, such as a `placeholder`, `title`, `alt` or `value` attribute, the page `<title>` or an `<option>` in a `<select>`, are edited from a context menu: **right-click** an element showing translations to list every translation it shows (its text and attributes, those of the elements around it, the options of a `<select>`) plus the page's own (its `<title>`, any translated `<meta>` content), and pick one to open the dialog. Elsewhere, and when you hold **Shift**, right-click opens the browser's own menu. Clicking a form control (an input, select or textarea) works as normal; use the context menu for those.
+
+### Edit mode
+
+Each editor turns edit mode on or off for their own browser with the toggle in the admin page header ("Edit mode is on in this browser", **Turn off** / **Turn on**). It works in any environment, production included. Edit mode is on for a request when `Autochthon.mount_point` is set, the `authorize` hook grants that request, and either:
+
+* the browser's edit-mode cookie says on, or
+* the browser has no valid edit-mode cookie and the app runs in development (unless `Autochthon.edit_mode_in_development = false`).
+
+An explicit **Turn off** wins over the development default: the toggle sets a cookie saying off rather than deleting it.
+
+The toggle (`POST /edit_mode` with `{"enabled": true|false}`, which goes through the `authorize` hook and the same-origin JSON checks like every write) sets the `autochthon_edit_mode` cookie for the whole site (`path=/`), `HttpOnly`, `SameSite=Lax`, and `Secure` over https. It lasts until the browser session ends. Its value is signed with HMAC-SHA256, so an unsigned or tampered cookie is ignored. The cookie alone never grants anything: a request the `authorize` hook refuses never gets edit mode. A query-parameter toggle was rejected, as it leaks through shared links.
+
+The signing secret is `Autochthon.edit_mode_secret`. Under Rails it defaults to a key derived from the app's `secret_key_base` (`Rails.application.key_generator`), so there is nothing to configure; rotating `secret_key_base` turns every editor's toggle off. Outside Rails, set it yourself; without a secret, the toggle answers `503` and the admin page says so, and no cookie enables edit mode.
+
+```ruby
+# config/initializers/autochthon.rb
+Autochthon.edit_mode_in_development = false # start with edit mode off in development too
+Autochthon.edit_mode_secret = ENV.fetch("AUTOCHTHON_SECRET") # outside Rails only
+```
 
 ### Where markers are removed
 
@@ -153,7 +172,7 @@ Under Rails, mailers render and deliver with annotation suspended: mail (subject
 
 The editor decodes the page once, when it loads. Markers stay in content it does not reach: `<template>` and `<noscript>` contents, content added later (Turbo frames and streams, script-rendered HTML), and what scripts that run before it read from the page.
 
-Outside edit mode (other environments, unauthorized requests) pages are left unchanged. Outside Rails, add the middleware yourself (`use Autochthon::Middleware`) in front of the app that renders your pages.
+Outside edit mode (toggled off, other environments until toggled on, unauthorized requests) pages are left unchanged. Outside Rails, add the middleware yourself (`use Autochthon::Middleware`) in front of the app that renders your pages.
 
 ### What is not annotated
 

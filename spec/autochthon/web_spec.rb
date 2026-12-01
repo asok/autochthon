@@ -265,6 +265,142 @@ RSpec.describe Autochthon::Web,
     end
   end
 
+  describe "POST /edit_mode" do
+    around do |example|
+      mount_point, Autochthon.mount_point = Autochthon.mount_point, '/autochthon'
+      Autochthon.edit_mode_secret = 'a' * 64
+      Autochthon.authorize = ->(request) { !request.params.key?('visitor') }
+      rack_env = ENV['RACK_ENV']
+      example.run
+    ensure
+      ENV['RACK_ENV'] = rack_env
+      Autochthon.mount_point = mount_point
+      Autochthon.edit_mode_secret = nil
+      Autochthon.authorize = nil
+    end
+
+    # Any environment: set after the backend is built (Simple refuses production).
+    before { ENV['RACK_ENV'] = 'production' }
+
+    def toggle(enabled)
+      post_json "/edit_mode", {enabled: enabled}
+    end
+
+    def edit_mode_cookie
+      last_response.headers['set-cookie'].to_s
+    end
+
+    # The admin page's account of edit mode for this browser.
+    def edit_mode_shown
+      get '/'
+      Capybara.string(last_response.body).find(:css, '[data-autochthon="edit-mode"]').text
+    end
+
+    it "turns edit mode on for this browser, in any environment" do
+      expect(edit_mode_shown).to include('Edit mode is off')
+
+      toggle(true)
+
+      expect(last_response).to be_ok
+      expect(JSON.parse(last_response.body)).to eq('enabled' => true)
+      expect(edit_mode_shown).to include('Edit mode is on')
+    end
+
+    it "turns edit mode off again" do
+      toggle(true)
+      toggle(false)
+
+      expect(last_response).to be_ok
+      expect(JSON.parse(last_response.body)).to eq('enabled' => false)
+      expect(edit_mode_shown).to include('Edit mode is off')
+    end
+
+    it "turns off the development default" do
+      with_rack_env('development') do
+        expect(edit_mode_shown).to include('Edit mode is on')
+
+        toggle(false)
+
+        expect(edit_mode_shown).to include('Edit mode is off')
+      end
+    end
+
+    it "sets a path-wide, HttpOnly, SameSite=Lax cookie" do
+      toggle(true)
+
+      expect(edit_mode_cookie).to start_with("#{Autochthon::EditMode::COOKIE}=on.")
+      expect(edit_mode_cookie).to include('path=/;', 'httponly', 'samesite=lax')
+      expect(edit_mode_cookie).not_to include('secure')
+    end
+
+    it "makes the cookie Secure over https" do
+      post "https://example.org/edit_mode", {enabled: true}.to_json,
+           RSpecMixin::JSON_HEADERS.merge("HTTP_ORIGIN" => "https://example.org")
+
+      expect(last_response).to be_ok
+      expect(edit_mode_cookie).to include('secure')
+    end
+
+    it "is forbidden to requests the authorize hook refuses" do
+      post "/edit_mode?visitor", {enabled: true}.to_json, RSpecMixin::WRITE_HEADERS
+
+      expect(last_response.status).to eq(403)
+      expect(edit_mode_cookie).to be_empty
+    end
+
+    it "is forbidden from another origin" do
+      post "/edit_mode", {enabled: true}.to_json, RSpecMixin::JSON_HEADERS.merge("HTTP_ORIGIN" => "http://evil.example")
+
+      expect(last_response.status).to eq(403)
+      expect(edit_mode_cookie).to be_empty
+    end
+
+    it "only takes JSON" do
+      post "/edit_mode", "enabled=true", {"HTTP_ORIGIN" => "http://example.org",
+                                          "CONTENT_TYPE" => "application/x-www-form-urlencoded"}
+
+      expect(last_response.status).to eq(415)
+      expect(edit_mode_cookie).to be_empty
+    end
+
+    [{}, {enabled: 'true'}, {enabled: nil}, [true]].each do |payload|
+      it "refuses #{payload.to_json} with 422" do
+        post "/edit_mode", payload.to_json, RSpecMixin::WRITE_HEADERS
+
+        expect(last_response.status).to eq(422)
+        expect(JSON.parse(last_response.body)).to include('error' => /enabled/)
+        expect(edit_mode_cookie).to be_empty
+      end
+    end
+
+    it "offers the toggle in the admin page header" do
+      button = Capybara.string(get('/').body).find(:css, 'header button[data-autochthon-edit-mode]')
+
+      expect(button.text).to eq('Turn on')
+      expect(button['data-autochthon-edit-mode']).to eq('true')
+    end
+
+    [nil, ''].each do |secret|
+      it "explains, instead of offering the toggle, with a #{secret.inspect} secret" do
+        Autochthon.edit_mode_secret = secret
+        page = Capybara.string(get('/').body)
+
+        expect(page).to have_no_css('button[data-autochthon-edit-mode]')
+        expect(page).to have_css('header', text: 'Set Autochthon.edit_mode_secret')
+      end
+    end
+
+    it "is unavailable, setting no cookie, when no secret signs it" do
+      Autochthon.edit_mode_secret = nil
+
+      toggle(true)
+
+      expect(last_response.status).to eq(503)
+      expect(JSON.parse(last_response.body)).to include('error' => /edit_mode_secret/)
+      expect(edit_mode_cookie).to be_empty
+    end
+  end
+
   describe "authorization" do
     after { Autochthon.authorize = nil }
 

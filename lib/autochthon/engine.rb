@@ -32,9 +32,11 @@ module Autochthon
       end
     end
 
-    # Runs after config/initializers, where Autochthon.authorize is set.
-    config.after_initialize do
+    # Runs after config/initializers, where Autochthon.authorize and
+    # Autochthon.edit_mode_secret are set.
+    config.after_initialize do |app|
       Autochthon.warn_if_unprotected
+      Autochthon.edit_mode_secret ||= app.key_generator.generate_key('autochthon edit mode', 64)
     end
   end
 end if defined?(::Rails)

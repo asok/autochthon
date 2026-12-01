@@ -59,6 +59,21 @@ module Autochthon
       Environment.permissive?
     end
 
+    # Whether edit mode is on by default in development (for requests the
+    # authorize hook grants). Set to false to start with it off, as in other
+    # environments, until the admin page's toggle turns it on.
+    attr_writer :edit_mode_in_development
+
+    def edit_mode_in_development
+      @edit_mode_in_development.nil? ? true : @edit_mode_in_development
+    end
+
+    # The secret that signs the edit-mode cookie. Under Rails the engine
+    # defaults it to a key derived from the app's secret_key_base; elsewhere
+    # it must be set. With no secret the toggle is refused and no cookie
+    # enables edit mode.
+    attr_accessor :edit_mode_secret
+
     def warn_if_unprotected
       return if authorize || Environment.permissive?
 
