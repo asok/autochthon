@@ -18,6 +18,13 @@
 //   <select>) and the page shows in <head> (its <title>, a <meta>
 //   description), each opening the dialog. Elsewhere, and on
 //   Shift+right-click, the browser's own menu opens.
+//
+// It also remembers where each occurrence of a translation sits: its text
+// gets text nodes of its own, and each translated attribute keeps its value
+// split into parts. The dialog's plain "Save" then shows a value without
+// interpolations or HTML in place in every occurrence of its key, written as
+// text. Any other value would render differently from what the page can show
+// without the server, so its elements are only marked stale until a reload.
 (function () {
   "use strict";
 
@@ -36,7 +43,16 @@
   // ("text", "option", "placeholder", ...). The page's own go in pageShows.
   var shows = new Map();
   var pageShows = [];
-  var menu;
+  var menu, staleNotice;
+
+  // Where translations show, for updating them in place. A part is a run of
+  // text with the stack of occurrences ({id, n}, n unique per occurrence)
+  // open around it, innermost last. segments: [{node, open}], the text nodes
+  // inside translations in document order; attributeParts: element =>
+  // {name: [{text, open}]}.
+  var segments = [];
+  var attributeParts = new Map();
+  var occurrences = 0;
 
   function textNodes(root) {
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -54,13 +70,22 @@
     return parseInt(digits.split(ZERO).join("0").split(ONE).join("1"), 2);
   }
 
-  // Returns the text without its markers, calling found(id) for each visible
-  // character inside a translation with the innermost one's id. `open` is
-  // the stack of open translations, shared across the strings of one walk
-  // so a translation can span several of them.
+  // Splits the text at its markers into parts [{text, open}], calling
+  // found(id) for each part with visible characters inside a translation
+  // with the innermost one's id. `open` is the stack of open occurrences,
+  // shared across the strings of one walk so a translation can span several
+  // of them. A translation with no text still gets an (empty) part.
   function decode(text, open, found) {
-    var visible = "";
+    var parts = [];
+    var buffer = "";
     var i = 0;
+
+    function flush() {
+      if (!buffer) return;
+      parts.push({text: buffer, open: open.slice()});
+      if (open.length && buffer.trim()) found(open[open.length - 1].id);
+      buffer = "";
+    }
 
     while (i < text.length) {
       var char = text.charAt(i);
@@ -68,18 +93,28 @@
       if (char === OPEN) {
         var separator = text.indexOf(SEPARATOR, i);
         if (separator === -1) { i += 1; continue; }
-        open.push(decodeId(text.slice(i + 1, separator)));
+        flush();
+        occurrences += 1;
+        open.push({id: decodeId(text.slice(i + 1, separator)), n: occurrences, empty: true});
         i = separator + 1;
       } else if (char === CLOSE) {
+        flush();
+        var closed = open[open.length - 1];
+        if (closed && closed.empty) parts.push({text: "", open: open.slice()});
         open.pop();
         i += 1;
       } else {
-        if (open.length && char.trim()) found(open[open.length - 1]);
-        visible += char;
+        open.forEach(function (occurrence) { occurrence.empty = false; });
+        buffer += char;
         i += 1;
       }
     }
-    return visible;
+    flush();
+    return parts;
+  }
+
+  function joined(parts) {
+    return parts.map(function (part) { return part.text; }).join("");
   }
 
   function sameShow(a, b) {
@@ -114,13 +149,25 @@
   // Walks the text in document order with one stack of open translations,
   // so a translation spanning several elements (an _html value) or nested
   // in another (an interpolated translation) marks every element it shows in.
+  // Text inside a translation gets a text node of its own, remembered in
+  // segments.
   function annotateText(root, found) {
     var open = [];
 
     textNodes(root).forEach(function (node) {
       var text = node.nodeValue;
-      var visible = decode(text, open, function (id) { found(node.parentElement, id); });
-      if (visible !== text) node.nodeValue = visible;
+      var parts = decode(text, open, function (id) { found(node.parentElement, id); });
+      if (parts.length === 1 && parts[0].text === text) {
+        if (open.length) segments.push({node: node, open: parts[0].open});
+        return;
+      }
+
+      parts.forEach(function (part) {
+        var partNode = document.createTextNode(part.text);
+        node.parentNode.insertBefore(partNode, node);
+        if (part.open.length) segments.push({node: partNode, open: part.open});
+      });
+      node.parentNode.removeChild(node);
     });
   }
 
@@ -139,11 +186,14 @@
         if (!hasMarkers(attribute.value)) return;
 
         var name = attribute.name;
-        element.setAttribute(name, decode(attribute.value, [], function (id) {
+        var parts = decode(attribute.value, [], function (id) {
           if (inHead) return record(null, id, element.tagName.toLowerCase() + " " + name);
           record(element, id, name);
           if (translated.indexOf(name) === -1) translated.push(name);
-        }));
+        });
+        element.setAttribute(name, joined(parts));
+        if (!attributeParts.has(element)) attributeParts.set(element, {});
+        attributeParts.get(element)[name] = parts;
       });
 
       if (translated.length) element.setAttribute("data-autochthon-attributes", translated.join(" "));
@@ -151,7 +201,117 @@
   }
 
   function openDialog(show) {
-    window.AutochthonDialog.open({key: show.key, locale: show.locale, mountPoint: mountPoint});
+    window.AutochthonDialog.open({key: show.key, locale: show.locale, mountPoint: mountPoint, onSave: showSaved});
+  }
+
+  // A value renders as itself only without I18n placeholders (%{name},
+  // %<name>s, or an escaped %%) and without anything HTML could parse.
+  function plain(value) {
+    return !/%[{<%]/.test(value) && !/<[a-zA-Z\/!?]|&#?[a-zA-Z0-9]+;/.test(value);
+  }
+
+  function matches(occurrence, translation) {
+    var shown = table[occurrence.id];
+    return shown && shown.key === translation.key && shown.locale === translation.locale;
+  }
+
+  // The occurrences of the translation among the parts ([{open}]) as runs
+  // [{start, end, depth}] of consecutive parts, depth being its place in
+  // their stacks. A run takes in the translations nested in it.
+  function runs(parts, translation) {
+    var found = [];
+    var last;
+
+    parts.forEach(function (part, index) {
+      var depth = -1;
+      for (var i = 0; i < part.open.length; i++) {
+        if (matches(part.open[i], translation)) { depth = i; break; }
+      }
+      if (depth === -1) { last = null; return; }
+
+      var n = part.open[depth].n;
+      if (last && last.n === n) { last.end = index; return; }
+      last = {n: n, start: index, end: index, depth: depth};
+      found.push(last);
+    });
+    return found;
+  }
+
+  // Replaces each run with one part holding the value (nested translations
+  // go, as the plain value interpolates none), last run first so indices
+  // hold. replace(run, kept, removed) does the DOM side.
+  function rewrite(parts, list, value, replace) {
+    list.slice().reverse().forEach(function (run) {
+      var first = parts[run.start];
+      var kept = {node: first.node, text: value, open: first.open.slice(0, run.depth + 1)};
+      var removed = parts.slice(run.start + 1, run.end + 1);
+      parts.splice(run.start, run.end - run.start + 1, kept);
+      if (replace) replace(kept, removed);
+    });
+  }
+
+  // A text run can be rewritten only within one element: one spanning
+  // elements came from HTML (an _html value, an interpolated link).
+  function oneElement(list) {
+    return list.every(function (run) {
+      var parent = segments[run.start].node.parentNode;
+      for (var i = run.start; i <= run.end; i++) {
+        if (segments[i].node.parentNode !== parent) return false;
+      }
+      return true;
+    });
+  }
+
+  // Called by the dialog once a value is stored: shows it in place in every
+  // occurrence of the translation, or marks those stale.
+  function showSaved(translation) {
+    var textRuns = runs(segments, translation);
+    var attributeRuns = [];
+    attributeParts.forEach(function (byName, element) {
+      Object.keys(byName).forEach(function (name) {
+        var list = runs(byName[name], translation);
+        if (list.length) attributeRuns.push({element: element, name: name, runs: list});
+      });
+    });
+
+    if (!plain(translation.value) || !oneElement(textRuns)) {
+      return markStale(textRuns.map(function (run) { return segments[run.start].node.parentElement; })
+        .concat(attributeRuns.map(function (found) { return found.element; })));
+    }
+
+    rewrite(segments, textRuns, translation.value, function (kept, removed) {
+      kept.node.nodeValue = kept.text;
+      removed.forEach(function (segment) { segment.node.parentNode.removeChild(segment.node); });
+    });
+    attributeRuns.forEach(function (found) {
+      var parts = attributeParts.get(found.element)[found.name];
+      rewrite(parts, found.runs, translation.value);
+      found.element.setAttribute(found.name, joined(parts));
+    });
+  }
+
+  // Outlines the elements (those in the page) and shows a notice: their
+  // content changed but cannot be shown without a reload.
+  function markStale(elements) {
+    elements.forEach(function (element) {
+      if (!element || !document.body.contains(element)) return;
+      element.setAttribute("data-autochthon-stale", "");
+      element.style.setProperty("outline", "2px dashed #c2410c");
+      element.style.setProperty("outline-offset", "2px");
+    });
+    showStaleNotice();
+  }
+
+  function showStaleNotice() {
+    if (staleNotice) return;
+    staleNotice = build("div", {"data-autochthon": "stale-notice", role: "status"});
+    staleNotice.style.cssText = "position: fixed; z-index: 2147483646; right: 16px; bottom: 16px; padding: 8px 12px;" +
+      " display: flex; gap: 8px; align-items: center; font: 13px/1.4 system-ui, sans-serif; color: #222;" +
+      " background: #fff7ed; border: 2px dashed #c2410c; border-radius: 4px;";
+    var reload = build("button", {type: "button"}, "Reload");
+    reload.addEventListener("click", function () { window.location.reload(); });
+    staleNotice.append(build("span", {}, "Reload to see changes"), reload);
+    document.body.appendChild(staleNotice);
   }
 
   // What a right-click on the element can edit: nearest first, the page last.

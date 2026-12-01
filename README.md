@@ -117,7 +117,10 @@ The admin page is then at `/autochthon`.
 
 ## In-context editing
 
-In development, you can edit translations right on the pages of your app: click a piece of translated text to open a dialog with its key, locale and raw stored value (placeholders such as `%{name}` included), edit it, and **Save & reload**. The dialog edits the current locale; its "Other locales" link opens the admin page.
+In development, you can edit translations right on the pages of your app: click a piece of translated text to open a dialog with its key, locale and raw stored value (placeholders such as `%{name}` included), edit it, and save. The dialog edits the current locale and lists the value's interpolation variables (`%{name}`, `%<name>s`) so you keep them; its "Other locales" link opens the admin page.
+
+* **Save** stores the value and updates the page in place, without a reload: every occurrence of the key on the page (its text, attributes, `<option>`s, the page `<title>`) shows the new value, written as text. When the value has interpolation variables or HTML (anything like a tag or an entity), the page cannot show it correctly on its own, so the value is stored, the page is left as it was, and the affected elements get a dashed outline plus a "Reload to see changes" notice.
+* **Save & reload** stores the value and reloads the page.
 
 Under Rails the engine installs `Autochthon::Middleware`. Edit mode is on for a request when the app runs in development, `Autochthon.mount_point` is set, and the `authorize` hook grants the request. In edit mode:
 

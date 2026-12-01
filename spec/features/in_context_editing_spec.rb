@@ -19,6 +19,7 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
         Rails.application.routes.draw do
           mount Autochthon::Web => Autochthon.mount_point, as: "autochthon"
           root "pages#show"
+          get "brand", to: "pages#brand"
         end
       RUBY
       'config/locales/en.yml' => <<~YAML,
@@ -36,6 +37,9 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
             alt: "Shop logo"
           sort:
             newest: "Newest first"
+          brand: "Acme"
+          notice: "Free shipping"
+          promo: "Sale today"
       YAML
       'app/controllers/application_controller.rb' => <<~RUBY,
         class ApplicationController < ActionController::Base
@@ -44,11 +48,12 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
       'app/controllers/pages_controller.rb' => <<~RUBY,
         class PagesController < ApplicationController
           def show; end
+          def brand; end
         end
       RUBY
       'app/views/layouts/application.html.erb' => <<~ERB,
         <!doctype html>
-        <html><head><title><%= t("page_title") %></title></head><body><%= yield %></body></html>
+        <html><head><title><%= content_for?(:title) ? yield(:title) : t("page_title") %></title><%= yield(:head) %></head><body><%= yield %></body></html>
       ERB
       'app/views/pages/show.html.erb' => <<~ERB,
         <h1><%= t("shop.title") %></h1>
@@ -64,6 +69,18 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
             <option value="old">Oldest first</option>
           </select>
         </form>
+      ERB
+      # Shows "brand" in text (alone and inside a sentence), an attribute, an
+      # <option>, the page <title> and a <meta>.
+      'app/views/pages/brand.html.erb' => <<~ERB,
+        <% content_for :title, t("brand") %>
+        <% content_for :head do %><meta name="description" content="<%= t("brand") %> online"><% end %>
+        <h1><%= t("brand") %></h1>
+        <p id="tagline">Welcome to <%= t("brand") %> today</p>
+        <a id="home" href="/brand" title="<%= t("brand") %>">Home</a>
+        <select id="shops"><option><%= t("brand") %></option></select>
+        <p id="notice"><%= t("notice", name: "Ada") %></p>
+        <p id="promo"><%= t("promo") %></p>
       ERB
       'config.ru' => <<~RUBY
         require_relative "config/environment"
@@ -258,5 +275,99 @@ RSpec.describe 'Editing translations in context on a Rails page', type: :feature
 
     find(:css, 'body').send_keys(:escape)
     expect(page).to have_no_css('[data-autochthon="menu"]:not([hidden])')
+  end
+
+  describe 'plain Save' do
+    def mark_window
+      page.execute_script('window.autochthonNotReloaded = true')
+    end
+
+    def not_reloaded?
+      page.evaluate_script('window.autochthonNotReloaded === true')
+    end
+
+    def save(selector, key:, from:, to:)
+      find(:css, selector).click
+      within(:css, 'dialog[open]') do
+        expect(page).to have_css('[data-autochthon="key"]', text: key)
+        expect(find(:css, 'textarea').value).to eq(from)
+        find(:css, 'textarea').set(to)
+        click_button 'Save', exact: true
+      end
+      expect(page).to have_no_css('dialog[open]')
+    end
+
+    def meta_description
+      page.evaluate_script('document.querySelector("meta[name=description]").content')
+    end
+
+    it 'updates every occurrence of a plain value in place, as text, without a reload' do
+      visit '/brand'
+      expect(page).to have_css('h1[data-autochthon-key="brand"]')
+      mark_window
+
+      save('h1', key: 'brand', from: 'Acme', to: 'Tom & Jerry <3')
+
+      expect(text_of('h1')).to eq('Tom & Jerry <3')
+      expect(text_of('#tagline')).to eq('Welcome to Tom & Jerry <3 today')
+      expect(attribute_of('#home', 'title')).to eq('Tom & Jerry <3')
+      expect(text_of('#shops option')).to eq('Tom & Jerry <3')
+      expect(title_of_document).to eq('Tom & Jerry <3')
+      expect(meta_description).to eq('Tom & Jerry <3 online')
+      expect(page).to have_no_css('[data-autochthon-stale]')
+      expect(not_reloaded?).to be(true)
+
+      visit '/brand'
+      expect(page).to have_css('h1[data-autochthon-key]', text: 'Tom & Jerry <3')
+    end
+
+    it 'persists a value with interpolation, marking its elements stale and leaving them as they were' do
+      visit '/brand'
+      expect(page).to have_css('#notice[data-autochthon-key]')
+      mark_window
+
+      save('#notice', key: 'notice', from: 'Free shipping', to: 'Free shipping for %{name}')
+
+      expect(text_of('#notice')).to eq('Free shipping')
+      expect(page).to have_css('#notice[data-autochthon-stale]')
+      expect(page).to have_css('[data-autochthon="stale-notice"]', text: 'Reload to see changes')
+      expect(not_reloaded?).to be(true)
+
+      visit '/brand'
+      expect(page).to have_css('#notice[data-autochthon-key]', text: 'Free shipping for Ada')
+    end
+
+    it 'persists a value with HTML, marking its elements stale and never parsing it' do
+      visit '/brand'
+      expect(page).to have_css('#promo[data-autochthon-key]')
+
+      save('#promo', key: 'promo', from: 'Sale today', to: '<b>Sale</b> today')
+
+      expect(text_of('#promo')).to eq('Sale today')
+      expect(page).to have_no_css('#promo b')
+      expect(page).to have_css('#promo[data-autochthon-stale]')
+      expect(page).to have_css('[data-autochthon="stale-notice"]', text: 'Reload to see changes')
+
+      visit '/brand'
+      expect(page).to have_css('#promo[data-autochthon-key]', text: '<b>Sale</b> today')
+      expect(page).to have_no_css('#promo b')
+    end
+  end
+
+  it "lists the value's interpolation variables in the dialog" do
+    visit '/'
+    find(:css, '#greeting').click
+
+    within(:css, 'dialog[open]') do
+      expect(find(:css, 'textarea').value).to eq('Hello, %{name}!')
+      expect(page).to have_css('[data-autochthon="variables"] code', exact_text: '%{name}')
+      click_button 'Cancel'
+    end
+
+    find(:css, 'h1').click
+    within(:css, 'dialog[open]') do
+      expect(find(:css, 'textarea').value).to eq('Shop')
+      expect(page).to have_no_css('[data-autochthon="variables"]')
+    end
   end
 end
