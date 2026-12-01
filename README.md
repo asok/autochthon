@@ -144,7 +144,7 @@ Edit mode only annotates text it can save back to the key it came from, and leav
 
 ### Fragment caching
 
-Under Rails, edit-mode requests bypass the fragment cache: the `cache` view helper, `render collection:, cached: true` and `read_fragment`/`write_fragment` neither read nor write it (the controller's `perform_caching` reads false). Fragments cached by normal requests are not shown in edit mode, and annotated fragments are never cached for normal users. Low-level `Rails.cache` calls in your own code are not bypassed.
+Under Rails, edit-mode requests bypass the fragment cache: the `cache` view helper, `render collection:, cached: true` and `read_fragment`/`write_fragment` neither read nor write it (the controller's `perform_caching` reads false). Fragments cached by normal requests are not shown in edit mode, and annotated fragments are never cached for normal users. Since `perform_caching` is off, the controller's own `cache` blocks are skipped too, as is anything else that checks it. Direct `Rails.cache` calls in your own code are not bypassed.
 
 ### Trade-off: comparing strings
 

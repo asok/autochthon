@@ -46,6 +46,10 @@ module Autochthon
       @unannotated_keys || DEFAULT_UNANNOTATED_KEYS
     end
 
+    def unannotated_key?(full_key)
+      unannotated_keys.any? { |pattern| File.fnmatch?(pattern, full_key) }
+    end
+
     # A callable receiving the request; a truthy result grants access.
     attr_accessor :authorize
 
